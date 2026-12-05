@@ -66,6 +66,7 @@ jobs:
       - run: php backend/tests/daily-review.php
       - run: php backend/tests/diagnostics.php
       - run: php backend/tests/business-reports.php
+      - run: php backend/tests/passwordless.php
   python:
     runs-on: ubuntu-latest
     steps:

@@ -56,3 +56,20 @@ test('expired authenticated session returns to the single login route',async({pa
  await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
  expect(new URL(page.url()).searchParams.get('return')).toBe('/analytics/');
 });
+
+test('one-time link is scrubbed and requires confirmation before sign-in',async({page})=>{
+ const token='a'.repeat(64);let signed=false;let redeemed=0;
+ await page.route('**/api/v1/**',async route=>{
+  const p=new URL(route.request().url()).pathname.split('/api/v1/')[1];
+  if(p==='auth/link'){expect(route.request().postDataJSON()).toEqual({token});redeemed++;signed=true;return route.fulfill({json:{data:{name:'owner',role:'owner',csrf:'fixture'}}})}
+  if(p==='auth/me'&&!signed)return route.fulfill({status:401,json:{error:{message:'Sign in required'}}});
+  return route.fulfill({json:{data:p==='auth/me'?{name:'owner',role:'owner',csrf:'fixture'}:[]}});
+ });
+ await page.goto('/webpulse/login/?return=%2Fprojects%2F#token='+token);
+ await expect(page.getByRole('button',{name:'Continue with secure link'})).toBeVisible();
+ expect(new URL(page.url()).hash).toBe('');expect(redeemed).toBe(0);
+ await page.getByRole('button',{name:'Continue with secure link'}).click();
+ await expect(page).toHaveURL(/\/webpulse\/projects\/$/);
+ await expect(page.getByRole('heading',{name:'Explore your projects'})).toBeVisible();
+ expect(redeemed).toBe(1);
+});

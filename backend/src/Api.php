@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/Store.php';
 require_once __DIR__.'/Planning.php';
+require_once __DIR__.'/Backup.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
 function body():array{
@@ -23,6 +24,20 @@ function optionField(array $b,string $key,array $allowed,string $default):string
     $v=$b[$key]??$default;if(!is_string($v)||!in_array($v,$allowed,true))bad('Invalid '.$key);return $v;
 }
 function boolField(array $b,string $key):bool{$v=$b[$key]??false;if(!is_bool($v))bad('Invalid '.$key);return $v;}
+function sourceReferences(array $b,string $key):string{
+    $raw=strField($b,$key,2000,false);
+    if($raw==='')return '';
+    $lines=array_values(array_filter(array_map('trim',preg_split('/\R/',$raw)),fn($x)=>$x!==''));
+    if(count($lines)>20)bad('Maximum 20 reference URLs');
+    $result=[];
+    foreach($lines as $url){
+        if(strlen($url)>300||preg_match('/[\x00-\x20\\\\]/',$url))bad('Invalid reference URL');
+        $p=parse_url($url);
+        if(!$p||!in_array($p['scheme']??'',['http','https'],true)||!isset($p['host'])||!filter_var($p['host'],FILTER_VALIDATE_DOMAIN,FILTER_FLAG_HOSTNAME)||!str_contains($p['host'],'.')||isset($p['user'])||isset($p['pass'])||isset($p['port'])||isset($p['query'])||isset($p['fragment']))bad('Reference URL must be HTTP(S) without credentials, port, query or fragment');
+        $result[]=$p['scheme'].'://'.strtolower($p['host']).($p['path']??'/');
+    }
+    return implode("\n",array_unique($result));
+}
 function planData(array $b):array{
     $source=strField($b,'sourceGroup',32);if(!in_array($source,['organic','referral','social','direct','ai-referral'],true))bad('Invalid source');
     if(($b['mode']??'LIVE')!=='LIVE')bad('Only LIVE planning drafts supported');
@@ -32,7 +47,7 @@ function planData(array $b):array{
     $countries=strField($b,'targetCountries',300,false);$countryList=array_filter(array_map('trim',explode(',',$countries)),fn($v)=>$v!=='');if(count($countryList)>20)bad('Maximum 20 country targets');
     $cityList=array_filter(array_map('trim',explode(',',strField($b,'targetCities',600,false))),fn($v)=>$v!=='');if(count($cityList)>10)bad('Maximum 10 city labels');foreach($cityList as $city)if(strlen($city)>180||preg_match('/[\x00-\x1f]/',$city))bad('Invalid city label');
     $providers=$b['providerFocus']??[];if(!is_array($providers)||!array_is_list($providers)||count($providers)>6||count(array_filter($providers,'is_string'))!==count($providers)||array_diff($providers,['ChatGPT','Perplexity','Gemini','Claude','Copilot','Grok']))bad('Invalid provider focus');
-    return ['projectId'=>strField($b,'projectId',36),'mode'=>'LIVE','sourceGroup'=>$source,'dailyVisitorGoal'=>intField($b,'dailyVisitorGoal',0,1000000),'bounceRateImprovementGoal'=>intField($b,'bounceRateImprovementGoal',0,100),'averageEngagementSecondsGoal'=>intField($b,'averageEngagementSecondsGoal',0,3600),'pageDepthGoal'=>intField($b,'pageDepthGoal',1,100),'topics'=>strField($b,'topics',2000,false),'targetCountries'=>strField($b,'targetCountries',300,false),'device'=>$device,'entryPaths'=>$paths,'providerFocus'=>array_values($providers),'growthGoal'=>intField($b+['growthGoal'=>0],'growthGoal',0,100),'reviewCadence'=>optionField($b,'reviewCadence',['weekly','monthly','quarterly'],'weekly'),'targetCities'=>strField($b,'targetCities',600,false),'journeyMeasurement'=>boolField($b,'journeyMeasurement'),'smartReports'=>boolField($b,'smartReports'),'reportIpFamily'=>optionField($b,'reportIpFamily',['all','ipv4','ipv6'],'all'),'state'=>'draft'];
+    return ['projectId'=>strField($b,'projectId',36),'mode'=>'LIVE','sourceGroup'=>$source,'dailyVisitorGoal'=>intField($b,'dailyVisitorGoal',0,1000000),'bounceRateImprovementGoal'=>intField($b,'bounceRateImprovementGoal',0,100),'averageEngagementSecondsGoal'=>intField($b,'averageEngagementSecondsGoal',0,3600),'pageDepthGoal'=>intField($b,'pageDepthGoal',1,100),'topics'=>strField($b,'topics',2000,false),'referrerUrls'=>sourceReferences($b,'referrerUrls'),'socialUrls'=>sourceReferences($b,'socialUrls'),'targetCountries'=>strField($b,'targetCountries',300,false),'device'=>$device,'entryPaths'=>$paths,'providerFocus'=>array_values($providers),'growthGoal'=>intField($b+['growthGoal'=>0],'growthGoal',0,100),'reviewCadence'=>optionField($b,'reviewCadence',['weekly','monthly','quarterly'],'weekly'),'targetCities'=>strField($b,'targetCities',600,false),'journeyMeasurement'=>boolField($b,'journeyMeasurement'),'smartReports'=>boolField($b,'smartReports'),'reportIpFamily'=>optionField($b,'reportIpFamily',['all','ipv4','ipv6'],'all'),'state'=>'draft'];
 }
 function dispatch(Store $store,string $method,string $path):array{
     if($method==='GET'&&$path==='health')return ['php'=>'reachable','storage'=>'configured','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];
@@ -47,8 +62,10 @@ function dispatch(Store $store,string $method,string $path):array{
     if($method!=='GET'&&!hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_CSRF_TOKEN']??''))throw new HttpError(403,'Invalid CSRF token');
     if($path==='auth/me'&&$method==='GET')return ['name'=>'Owner','csrf'=>$_SESSION['csrf']];
     if($path==='auth/logout'&&$method==='POST'){$_SESSION=[];session_destroy();return ['signedOut'=>true];}
-    if($method==='GET'&&in_array($path,['workers','jobs','api-keys','backups','events'],true))return [];
+    if($method==='GET'&&in_array($path,['workers','jobs','api-keys','events'],true))return [];
     if($method==='GET'&&in_array($path,['projects','campaigns','logs'],true))return $store->transact(fn($s)=>$path==='logs'?$s[$path]:array_values(array_filter($s[$path],fn($v)=>($v['tenantId']??null)==='pilot-owner')),false);
+    if($method==='GET'&&$path==='backups')return $store->transact(fn($s)=>backupList(),false);
+    if($method==='POST'&&$path==='backups')return $store->transact(function(&$s){$r=backupCreate($s);audit($s,'backup.create',$r['id']);return $r;});
     if($method==='GET'&&$path==='schedules')return $store->transact(fn($s)=>reviewSchedule($s),false);
     if($method==='GET'&&$path==='reports')return $store->transact(fn($s)=>array_values(array_filter($s['reviews'],fn($r)=>($r['tenantId']??'')==='pilot-owner')),false);
     if($method==='PATCH'&&preg_match('#^projects/([a-f0-9-]{36})$#D',$path,$m)){

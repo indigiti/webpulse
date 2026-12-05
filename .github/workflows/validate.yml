@@ -23,6 +23,9 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: test -f out/index.html && test -f out/projects/index.html && test -f out/projects/detail/index.html && grep -q '/webpulse/_next/' out/index.html
+      - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
       - uses: actions/upload-artifact@v4
         with:
           name: webpulse-preview-not-for-deployment
@@ -36,6 +39,7 @@ jobs:
       - run: php backend/tests/store.php
       - run: php backend/tests/campaign.php
       - run: php backend/tests/planning.php
+      - run: php backend/tests/backup.php
   python:
     runs-on: ubuntu-latest
     steps:

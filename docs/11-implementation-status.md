@@ -2,13 +2,13 @@
 This change adds a static Next.js workspace, local DEMO project/draft management, fixture-based filters, PHP single-owner pilot authentication, private locked JSON persistence, project creation and DNS verification, campaign planning drafts, and an independent deterministic FastAPI analyzer. It is not a production release.
 
 ## Explicit limitations
-- The initial backend supports one configured owner, not full multi-tenant user management/RBAC. The JSON state file is bounded to 4 MB. No real analytics collection, scheduled remote jobs, browser automation, worker leases, API-key issuance, backup restore, campaign activation or traffic generation is enabled.
+- The initial backend supports one configured owner, not full multi-tenant user management/RBAC. The JSON state file is bounded to 4 MB. No real analytics collection, scheduled remote jobs, remote browser automation, worker leases, API-key issuance or traffic generation is enabled. Local planning activation and isolated recovery are implemented below.
 - Operational screens intentionally show empty/unavailable state. Demo browser storage is local; LIVE data is never loaded from fixtures. No map coordinates are invented; country distribution is a labeled table with an ornamental globe icon.
 - The private analyzer has tests but is not connected to the PHP application; no Python service or Cloudways configuration is assumed.
-- Original visual references were not available. The first UI implements the written violet/light design using a compact shadcn-style Radix Slot/CVA primitive, not the complete shadcn component inventory.
+- Original visual references were not available during the foundation implementation. The first UI implements the written violet/light design using a compact shadcn-style Radix Slot/CVA primitive, not the complete shadcn component inventory.
 - Dependency ranges are provisional until a reviewed lockfile and audit are obtained. The initial validation workflow is not a release workflow; do not publish a digiops-release until the actual target parser, paths, persistent-state protection and staging smoke/rollback are verified.
 - Pilot auth needs HTTPS, an externally configured owner password hash, private storage, app origin and session configuration. No default password. DNS proof is necessary but insufficient to enable execution. No live data permitted until consent and abuse controls are reviewed.
-- Browser mode selection currently resets to DEMO on route navigation. Cross-route live mode and full editor behavior need integration QA.
+- Browser mode selection is remembered in session storage. Cross-route live mode and full editor behavior need integration QA.
 - No claim of successful tests or deployment until CI reports results.
 
 ## Local setup
@@ -22,3 +22,6 @@ The General/Audience/Journey layout now follows the supplied screenshot: source 
 
 ## Local planning lifecycle
 Added revision-checked project rename, verified LIVE planning activation/pause, review schedule and history endpoints, and CLI review generation under the same atomic state lock. Verification expires for lifecycle purposes after 30 days; resetting DNS proof pauses active plans. Cadences are fixed 7/30/90-day intervals, not calendar-month recurrence. Missed reviews are collapsed into a single review. No network requests, visitor generation, external report delivery or monitoring jobs are triggered. The scheduler must be configured by the host; until then it is not operational. Reviews store null measured visitors. Mode selection persists within the browser tab and stale responses are guarded during mode changes. Full browser interaction tests remain outstanding.
+
+## Reference states and recovery
+Separate keyword, referrer and social reference inputs persist independently; direct mode has no extra source input; engagement presets match the supplied reference; country picker supports scrolling the full country list. URLs are passive reporting metadata only and never fetched or used to change referral headers. Added local Chromium UI tests against the exported app on loopback, and private integrity-checked snapshots (20 maximum) with CLI recovery into an empty, separate private directory. No web-accessible restore or snapshot contents. Active plans are paused in recovered state. This is not an off-host backup or production restore drill. Review hosting permission/path requirements before activation. Source references, device, location and IP options are reporting/planning preferences, not tools for creating traffic. City database, real measurement, regional probes, full RBAC, actual hosted Cron, and verified DigiOps deployment remain open.

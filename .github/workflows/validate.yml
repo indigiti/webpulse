@@ -35,6 +35,7 @@ jobs:
       - run: php -v && find backend -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php backend/tests/store.php
       - run: php backend/tests/campaign.php
+      - run: php backend/tests/planning.php
   python:
     runs-on: ubuntu-latest
     steps:

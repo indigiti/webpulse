@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Store.php';
+require_once __DIR__.'/Planning.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
 function body():array{
@@ -34,7 +35,7 @@ function planData(array $b):array{
     return ['projectId'=>strField($b,'projectId',36),'mode'=>'LIVE','sourceGroup'=>$source,'dailyVisitorGoal'=>intField($b,'dailyVisitorGoal',0,1000000),'bounceRateImprovementGoal'=>intField($b,'bounceRateImprovementGoal',0,100),'averageEngagementSecondsGoal'=>intField($b,'averageEngagementSecondsGoal',0,3600),'pageDepthGoal'=>intField($b,'pageDepthGoal',1,100),'topics'=>strField($b,'topics',2000,false),'targetCountries'=>strField($b,'targetCountries',300,false),'device'=>$device,'entryPaths'=>$paths,'providerFocus'=>array_values($providers),'growthGoal'=>intField($b+['growthGoal'=>0],'growthGoal',0,100),'reviewCadence'=>optionField($b,'reviewCadence',['weekly','monthly','quarterly'],'weekly'),'targetCities'=>strField($b,'targetCities',600,false),'journeyMeasurement'=>boolField($b,'journeyMeasurement'),'smartReports'=>boolField($b,'smartReports'),'reportIpFamily'=>optionField($b,'reportIpFamily',['all','ipv4','ipv6'],'all'),'state'=>'draft'];
 }
 function dispatch(Store $store,string $method,string $path):array{
-    if($method==='GET'&&$path==='health')return ['php'=>'reachable','storage'=>'configured','collector'=>'disabled','scheduler'=>'disabled','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];
+    if($method==='GET'&&$path==='health')return ['php'=>'reachable','storage'=>'configured','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];
     if($method==='POST'&&$path==='auth/login'){
         $b=body();$hash=getenv('WEBPULSE_OWNER_PASSWORD_HASH');if(!$hash)throw new HttpError(503,'Owner authentication is not configured');
         $ok=$store->transact(function(&$s)use($b,$hash){$now=time();$s['loginAttempts']=array_values(array_filter($s['loginAttempts'],fn($t)=>is_int($t)&&$t>$now-300));if(count($s['loginAttempts'])>=10)return 'limited';$s['loginAttempts'][]=$now;$pass=$b['password']??null;return is_string($pass)&&strlen($pass)<=1024&&password_verify($pass,$hash)?'ok':'invalid';});
@@ -46,20 +47,28 @@ function dispatch(Store $store,string $method,string $path):array{
     if($method!=='GET'&&!hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_CSRF_TOKEN']??''))throw new HttpError(403,'Invalid CSRF token');
     if($path==='auth/me'&&$method==='GET')return ['name'=>'Owner','csrf'=>$_SESSION['csrf']];
     if($path==='auth/logout'&&$method==='POST'){$_SESSION=[];session_destroy();return ['signedOut'=>true];}
-    if($method==='GET'&&in_array($path,['schedules','workers','jobs','api-keys','backups','reports','events'],true))return [];
+    if($method==='GET'&&in_array($path,['workers','jobs','api-keys','backups','events'],true))return [];
     if($method==='GET'&&in_array($path,['projects','campaigns','logs'],true))return $store->transact(fn($s)=>$path==='logs'?$s[$path]:array_values(array_filter($s[$path],fn($v)=>($v['tenantId']??null)==='pilot-owner')),false);
+    if($method==='GET'&&$path==='schedules')return $store->transact(fn($s)=>reviewSchedule($s),false);
+    if($method==='GET'&&$path==='reports')return $store->transact(fn($s)=>array_values(array_filter($s['reviews'],fn($r)=>($r['tenantId']??'')==='pilot-owner')),false);
+    if($method==='PATCH'&&preg_match('#^projects/([a-f0-9-]{36})$#D',$path,$m)){
+        $b=body();return $store->transact(fn(&$s)=>renameProject($s,$m[1],$b));
+    }
+    if($method==='POST'&&preg_match('#^campaigns/([a-f0-9-]{36})/(activate|pause)$#D',$path,$m)){
+        $b=body();return $store->transact(fn(&$s)=>transitionPlan($s,$m[1],$m[2],$b,time()));
+    }
     if($method==='POST'&&$path==='projects'){
         $b=body();$p=entity(['title'=>strField($b,'title',100),'canonicalOrigin'=>canonicalOrigin(strField($b,'canonicalOrigin',255)),'timezone'=>'Asia/Kolkata','environment'=>'staging','verificationStatus'=>'pending']);
         return $store->transact(function(&$s)use($p){if(count($s['projects'])>=100)bad('Project capacity reached');$s['projects'][]=$p;audit($s,'project.create',$p['id']);return $p;});
     }
     if($method==='POST'&&preg_match('#^projects/([a-f0-9-]{36})/(verification-challenge|verify)$#D',$path,$m)){
-        if($m[2]==='verification-challenge')return $store->transact(function(&$s)use($m){$p=owned($s['projects'],$m[1]);$p['challenge']=bin2hex(random_bytes(24));$p['challengeExpires']=time()+3600;$p['verificationStatus']='pending';$p['revision']++;foreach($s['projects'] as &$x)if($x['id']===$p['id'])$x=$p;audit($s,'project.challenge',$p['id']);return ['record'=>'_webpulse.'.parse_url($p['canonicalOrigin'],PHP_URL_HOST),'value'=>$p['challenge']];});
+        if($m[2]==='verification-challenge')return $store->transact(function(&$s)use($m){$p=owned($s['projects'],$m[1]);$p['challenge']=bin2hex(random_bytes(24));$p['challengeExpires']=time()+3600;$p['verificationStatus']='pending';$p['revision']++;foreach($s['campaigns'] as &$c)if($c['projectId']===$p['id']&&$c['state']==='active'){$c=revise($c,['state'=>'paused','nextReviewAt'=>null]);audit($s,'campaign.verification_reset',$c['id']);}unset($c);foreach($s['projects'] as &$x)if($x['id']===$p['id'])$x=$p;audit($s,'project.challenge',$p['id']);return ['record'=>'_webpulse.'.parse_url($p['canonicalOrigin'],PHP_URL_HOST),'value'=>$p['challenge']];});
         $p=$store->transact(fn($s)=>owned($s['projects'],$m[1]),false);if(empty($p['challenge'])||($p['challengeExpires']??0)<time())bad('Request a new challenge');
         $records=dns_get_record('_webpulse.'.parse_url($p['canonicalOrigin'],PHP_URL_HOST),DNS_TXT)?:[];$valid=false;foreach($records as $r)if(hash_equals($p['challenge'],$r['txt']??''))$valid=true;if(!$valid)bad('DNS proof not found');
         return $store->transact(function(&$s)use($p){$latest=owned($s['projects'],$p['id']);if($latest['revision']!==$p['revision']||($latest['challengeExpires']??0)<time())throw new HttpError(409,'Challenge changed or expired');$latest['verificationStatus']='verified';$latest['verifiedAt']=gmdate(DATE_ATOM);$latest['revision']++;unset($latest['challenge'],$latest['challengeExpires']);foreach($s['projects'] as &$x)if($x['id']===$latest['id'])$x=$latest;audit($s,'project.verify',$p['id']);return $latest;});
     }
     if(($method==='POST'&&$path==='campaigns')||($method==='PATCH'&&preg_match('#^campaigns/([a-f0-9-]{36})$#D',$path,$m))){
-        $b=body();$v=planData($b);return $store->transact(function(&$s)use($v,$b,$method,$m){owned($s['projects'],$v['projectId']);if($method==='POST'){if(count($s['campaigns'])>=500)bad('Draft capacity reached');$p=entity($v);$s['campaigns'][]=$p;}else{$p=owned($s['campaigns'],$m[1]);if(($b['revision']??null)!==$p['revision'])throw new HttpError(409,'Draft changed; reload');$p=array_merge($p,$v,['revision'=>$p['revision']+1,'updatedAt'=>gmdate(DATE_ATOM)]);foreach($s['campaigns'] as &$x)if($x['id']===$p['id'])$x=$p;}audit($s,'campaign.save',$p['id']);return $p;});
+        $b=body();$v=planData($b);return $store->transact(function(&$s)use($v,$b,$method,$m){owned($s['projects'],$v['projectId']);if($method==='POST'){if(count($s['campaigns'])>=500)bad('Draft capacity reached');$p=entity($v);$s['campaigns'][]=$p;}else{$p=owned($s['campaigns'],$m[1]);if(($b['revision']??null)!==$p['revision'])throw new HttpError(409,'Draft changed; reload');if(($p['state']??'draft')==='active')throw new HttpError(409,'Pause the plan before editing');$p=array_merge($p,$v,['nextReviewAt'=>null,'revision'=>$p['revision']+1,'updatedAt'=>gmdate(DATE_ATOM)]);foreach($s['campaigns'] as &$x)if($x['id']===$p['id'])$x=$p;}audit($s,'campaign.save',$p['id']);return $p;});
     }
     if($path==='telemetry/events'||str_starts_with($path,'internal/')||str_contains($path,'/activate'))throw new HttpError(503,'Feature disabled until authorization and production gates pass');
     throw new HttpError(404,'Endpoint unavailable');

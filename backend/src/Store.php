@@ -19,6 +19,8 @@ final class Store {
                 if(!is_array($state)||($state['schemaVersion']??null)!==1)throw new RuntimeException('Invalid schema');
                 foreach(['projects','campaigns','logs','loginAttempts'] as $k)if(!isset($state[$k])||!is_array($state[$k]))throw new RuntimeException('Invalid state');
             } else $state=['schemaVersion'=>1,'projects'=>[],'campaigns'=>[],'logs'=>[],'loginAttempts'=>[]];
+            if(!array_key_exists('reviews',$state))$state['reviews']=[];
+            if(!is_array($state['reviews']))throw new RuntimeException('Invalid reviews state');
             $result=$fn($state);
             if($write){
                 $json=json_encode($state,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);

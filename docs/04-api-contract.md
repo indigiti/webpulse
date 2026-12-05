@@ -80,3 +80,6 @@ OpenAPI and schema fixtures published with implementation; PHPUnit for PHP valid
 
 ### Editor preference extensions
 Campaign drafts accept optional growthGoal (integer 0–100), reviewCadence (weekly/monthly/quarterly), targetCities (comma-separated planning labels, max 10), journeyMeasurement and smartReports (boolean, defaults false), reportIpFamily (all/ipv4/ipv6, defaults all). All are planning/reporting preferences, never execution controls. The frontend normalizes same-origin HTTPS entry URLs to relative paths before submission; PHP accepts at most 20 unencoded paths without query strings or fragments. External targets, visitor IP rotation, proxy configuration and raw IP storage are not part of this feature.
+
+### Local planning lifecycle implementation
+PATCH projects/{id} supports title and revision only. POST campaigns/{id}/activate and /pause require current revision, owner session and CSRF; activation additionally requires verified domain proof no older than 30 days. Active plans must be paused before editing. GET schedules and GET reports return local planning review schedules/history. The CLI backend/bin/review-tick.php creates bounded review records, never website requests. Measured visitor fields are null until an independently verified collector is introduced.

@@ -8,6 +8,7 @@ require_once __DIR__.'/Access.php';
 require_once __DIR__.'/Network.php';
 require_once __DIR__.'/Measurements.php';
 require_once __DIR__.'/SiteIntelligence.php';
+require_once __DIR__.'/Evidence.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
 function body():array{
@@ -69,6 +70,9 @@ function dispatch(Store $store,string $method,string $path):array{
     authorizeRoute($actor['role'],$method,$path);
     if($path==='auth/me'&&$method==='GET')return $actor+['csrf'=>$_SESSION['csrf']];
     if($path==='auth/logout'&&$method==='POST'){$_SESSION=[];session_destroy();return ['signedOut'=>true];}
+    if($method==='GET'&&$path==='evidence')return $store->transact(fn($s)=>evidenceRows($s),false);
+    if($method==='POST'&&$path==='evidence'){$b=body();return $store->transact(fn(&$s)=>saveEvidence($s,$b,time()));}
+    if($method==='GET'&&$path==='briefings')return $store->transact(fn($s)=>evidenceBriefing($s,time()),false);
     if($method==='GET'&&$path==='site-audits')return $store->transact(fn($s)=>intelligenceRows($s),false);
     if($method==='POST'&&$path==='site-audits'){$b=body();return $store->transact(fn(&$s)=>saveHtmlAudit($s,$b,time()));}
     if($method==='GET'&&$path==='analytics')return $store->transact(fn($s)=>measurementRows($s),false);

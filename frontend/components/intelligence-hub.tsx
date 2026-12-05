@@ -13,11 +13,11 @@ const modules=[
  {name:'Traffic intelligence',Icon:ChartNoAxesCombined,description:'First-party aggregate reports and traffic attribution.',href:'/analytics/',status:'Import available'},
  {name:'Network intelligence',Icon:Activity,description:'IPv4/IPv6, regional checks and DNS/TLS reports.',href:'/network/',status:'Import available'},
  {name:'Technical SEO',Icon:Search,description:'Offline HTML snapshot checks and audit history.',href:'#seo-audit',status:'Snapshot audit'},
- {name:'GEO / AI visibility',Icon:Sparkles,description:'AI citations and brand mentions require independent evidence.',href:null,status:'Planned'},
- {name:'Performance',Icon:Gauge,description:'Core Web Vitals and real-user performance sources.',href:null,status:'Planned'},
+ {name:'GEO / AI visibility',Icon:Sparkles,description:'Import observed AI citations and brand mentions.',href:'/evidence/',status:'Evidence import'},
+ {name:'Performance',Icon:Gauge,description:'Import reported p75 Core Web Vitals by device.',href:'/evidence/',status:'Evidence import'},
  {name:'Security',Icon:ShieldCheck,description:'TLS observations in network reports; broader audit pending.',href:'/network/',status:'Partial'},
  {name:'Content intelligence',Icon:FileText,description:'Content decay, freshness and internal links.',href:null,status:'Planned'},
- {name:'Competitor intelligence',Icon:Target,description:'Evidence-based competitive benchmarking.',href:null,status:'Planned'},
+ {name:'Competitor intelligence',Icon:Target,description:'Record comparable authorized benchmark scores.',href:'/evidence/',status:'Evidence import'},
  {name:'AI command center',Icon:BrainCircuit,description:'Analyze imported aggregate evidence through private service.',href:'/insights/',status:'Service required'}
 ];
 export default function IntelligenceHub({mode,role,projects}:{mode:'DEMO'|'LIVE'|'TEST';role:string;projects:Project[]}){

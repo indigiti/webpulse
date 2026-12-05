@@ -62,6 +62,7 @@ jobs:
       - run: php backend/tests/inbox.php
       - run: php backend/tests/network.php
       - run: php backend/tests/site-intelligence.php
+      - run: php backend/tests/evidence.php
   python:
     runs-on: ubuntu-latest
     steps:

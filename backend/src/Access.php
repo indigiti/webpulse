@@ -25,7 +25,7 @@ function authenticatedAccount(array $session,array $all,int $now):array{
 }
 function authorizeRoute(string $role,string $method,string $path):void{
     if($role==='owner'||$path==='auth/logout'||($method==='GET'&&$path==='auth/me'))return;
-    $read=['projects','campaigns','schedules','reports','analytics','site-audits','monitoring','network-probes','workers','insights','events'];
+    $read=['projects','campaigns','schedules','reports','analytics','site-audits','evidence','briefings','monitoring','network-probes','workers','insights','events'];
     if($method==='GET'&&in_array($path,$read,true))return;
     if($role==='editor'&&(($method==='POST'&&in_array($path,['projects','campaigns'],true))||($method==='PATCH'&&preg_match('#^(projects|campaigns)/[a-f0-9-]{36}$#D',$path))))return;
     throw new HttpError(403,'Insufficient permissions');

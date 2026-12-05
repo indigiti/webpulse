@@ -13,7 +13,7 @@ test('reference controls save distinct values and survive reload',async({page})=
  await page.getByLabel('ChatGPT',{exact:true}).check();
  await page.getByLabel('Average engagement goal (seconds)').selectOption('120');
  await page.getByLabel('Search countries').fill('India');
- await page.getByRole('button',{name:/India/}).click();
+ await page.getByRole('button',{name:'🇮🇳 India',exact:true}).click();
  await page.getByRole('switch',{name:'Smart report scheduling preference'}).check();
  await page.getByRole('button',{name:'Save draft'}).click();
  await expect(page.getByRole('status')).toContainText('Draft saved');

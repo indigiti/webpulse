@@ -28,3 +28,5 @@ Separate keyword, referrer and social reference inputs persist independently; di
 
 ## Staging candidate packaging
 A split public/private candidate packager, manifest, file checksums and mock Cloudways API/storage preservation test are now implemented. CI candidate artifacts are deliberately not named digiops-release. Actual target registration, HTTPS/PHP/Apache configuration, Cron activation, dependency lock and audit, rollback rehearsal and production approvals remain unresolved.
+
+Browser CI pins Ubuntu 24.04 after the first Playwright install failed on ubuntu-latest (Ubuntu 26.04). The installation audit reported one moderate and one high vulnerability; a dedicated audit report is required for triage before production release. No security clearance is implied by a successful build.

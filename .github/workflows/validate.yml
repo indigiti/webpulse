@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: frontend
@@ -24,6 +24,14 @@ jobs:
       - run: npm run build
       - run: test -f out/index.html && test -f out/projects/index.html && test -f out/projects/detail/index.html && grep -q '/webpulse/_next/' out/index.html
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
+      - name: Record dependency audit (candidate review evidence)
+        run: |
+          npm audit --json > dependency-audit.json || test -s dependency-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpulse-dependency-audit
+          path: frontend/dependency-audit.json
+          if-no-files-found: error
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - run: python3 ../deploy/digiops/package.py

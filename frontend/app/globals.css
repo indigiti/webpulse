@@ -31,3 +31,77 @@ header{background:var(--glass-side);border-color:var(--glass-edge)}.strip{backgr
 @media print{body:has(.business-print){background:white!important;color:#161616!important;--text:#161616;--muted:#414141;--border:#bbb;--glass-edge:#ccc;--glass:white;--field:#eee;--glass-shadow:none;--primary:#5334a1;--teal:#176b70;color-scheme:light}body:has(.business-print) .side,body:has(.business-print) header,body:has(.business-print) .strip,body:has(.business-print) .heading,body:has(.business-print) footer,body:has(.business-print) .report-controls,body:has(.business-print) .business-page>.intel-hero{display:none!important}body:has(.business-print) .shell{display:block}body:has(.business-print) article{padding:0;margin:0;max-width:none}.business-print .panel{box-shadow:none;border:1px solid #bbb;background:white;color:#161616;break-inside:avoid}.business-print .track{print-color-adjust:exact;-webkit-print-color-adjust:exact}.business-print .intel-check{break-inside:avoid}}
 
 .passwordless-panel{margin-top:18px;padding:16px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--glass-glow)}.passwordless-panel>svg{color:var(--accent);margin-bottom:8px}.passwordless-panel h2{margin-bottom:6px}.passwordless-panel p{margin:6px 0 12px}.passwordless-panel .button{width:100%}
+
+/* Shared layout rhythm: readable text, independent action rows, and safe narrow viewports.
+   Keep data tables locally scrollable instead of widening the whole workspace. */
+:root{--space-text:10px;--space-action:14px;--space-card:16px}
+.panel{line-height:1.55;max-width:100%;overflow-wrap:anywhere}
+.panel > p:not(:last-child){margin-bottom:var(--space-text)}
+.panel > p + .button,.panel > p + .intel-actions,.panel > p + .auth-actions{margin-top:var(--space-action)}
+.panel > .button + p,.panel > .intel-actions + p,.panel > .auth-actions + p{margin-top:var(--space-action)}
+.panel > .button + .button{margin-inline-start:8px;margin-block-start:8px}
+.panel > .tablewrap:not(:first-child){margin-top:12px}
+.panel > .notice,.panel > .alert{margin-top:12px;margin-bottom:12px}
+.panel > .formrow,.panel > form:not(.auth-form){margin-top:12px}
+.panel > :last-child:not(.panel){margin-bottom:0}
+.panel h2{line-height:1.35;overflow-wrap:anywhere}
+.button{min-width:0;max-width:100%;min-height:40px;line-height:1.4;white-space:normal;text-align:center;overflow-wrap:anywhere}
+.button svg{flex-shrink:0}
+.intel-actions,.auth-actions,.savebar,.header-controls,.filters{flex-wrap:wrap;min-width:0}
+.intel-actions,.auth-actions,.savebar{gap:12px}
+.intel-actions > *,.auth-actions > *,.savebar > *{min-width:0;max-width:100%}
+.action-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-block:14px;min-width:0}
+.action-row:last-child{margin-bottom:0}
+.field{min-width:0}
+.field > input,.field > select,.field > textarea,.search input{min-width:0;max-width:100%;width:100%}
+.formrow > .field{flex:1 1 180px;min-width:0}
+.formrow > .button{flex-shrink:0}
+.editor-pair > *,.dashboard-grid > *,.intel-grid > *,.kpis > *{min-width:0}
+.tablewrap{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+.tablewrap td,.tablewrap th{vertical-align:middle}
+.tablewrap td .button{white-space:nowrap;margin-block:3px}
+pre{max-width:100%;overflow:auto}
+.intel-hero > div:first-child,.overview-intro > div:first-child{flex:1;min-width:0}
+.intel-hero > div:first-child > p{margin-block:8px}
+.intel-hero > div:first-child > .eyebrow{margin-top:0}
+.intel-hero > div:first-child > :last-child{margin-bottom:0}
+.synthetic-page .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+.synthetic-page .kpis .panel{margin:0;display:flex;flex-direction:column;gap:8px}
+.synthetic-page .kpis .panel p,.synthetic-page .kpis .panel h2{margin:0}
+.synthetic-page .kpis .panel h2{font-size:28px;line-height:1.2}
+.synthetic-page .kpis{margin-bottom:var(--space-card)}
+.passwordless-panel > p{margin-block:10px}
+.passwordless-panel > .button{margin-top:12px}
+.auth-form{gap:10px}
+.auth-form > .field{margin-bottom:6px}
+.auth-form > .formrow{gap:14px;margin-bottom:6px}
+.auth-form > .switch-row{margin:4px 0 8px}
+.auth-actions > .button{flex:1 1 155px}
+.heading > div{min-width:0}
+.heading p,.strip span,header > .muted{overflow-wrap:anywhere}
+@media(max-width:1000px){.editor-pair{grid-template-columns:1fr}}
+@media(max-width:760px){
+ header{height:auto;min-height:54px;flex-wrap:wrap;gap:8px;padding-block:8px}
+ header > .muted{flex:1;min-width:80px}
+ .header-controls{margin-inline-start:auto;justify-content:flex-end}
+ .header-controls select{max-width:110px}
+ .panel{padding:16px}
+ .formrow > .field{flex:1 1 auto}
+ .formrow > .button{align-self:stretch}
+ .intel-hero,.overview-intro{flex-direction:column;align-items:stretch;gap:14px}
+ .intel-hero > div:first-child,.overview-intro > div:first-child{width:100%}
+ .intel-audit-heading,.ip-family-heading{flex-wrap:wrap}
+ .savebar{justify-content:flex-start}
+ .savebar > .button{flex:1 1 120px}
+ .action-row > .button{flex:1 1 160px}
+ .auth-screen{padding:16px}
+ .auth-wrap .panel{padding:18px}
+ .auth-wrap .passwordless-panel{padding:14px}
+}
+@media(max-width:480px){
+ .synthetic-page .kpis,.business-kpis{grid-template-columns:1fr}
+ .choice-grid,.provider-grid{grid-template-columns:1fr}
+ .intel-score-layout{flex-wrap:wrap}
+ .auth-actions > .button,.action-row > .button{flex-basis:100%}
+ .filters select{max-width:100%}
+}

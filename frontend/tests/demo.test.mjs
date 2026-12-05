@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {demoEvents,summarize} from '../lib/demo.mjs';
+test('fixture totals reconcile with date and project filters',()=>{const all=summarize(demoEvents,7);assert.equal(all.views,30);assert.equal(all.visitors,16);assert.equal(all.trend.reduce((s,d)=>s+d.views,0),30);assert.equal(all.countries.reduce((s,d)=>s+d[1],0),30);assert.ok(summarize(demoEvents,1).views<30);assert.equal(summarize(demoEvents,7,'missing').views,0);assert.equal(summarize(demoEvents,7,'demo-school').views,6)});

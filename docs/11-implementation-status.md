@@ -1,0 +1,15 @@
+# Application foundation — review candidate
+This change adds a static Next.js workspace, local DEMO project/draft management, fixture-based filters, PHP single-owner pilot authentication, private locked JSON persistence, project creation and DNS verification, campaign planning drafts, and an independent deterministic FastAPI analyzer. It is not a production release.
+
+## Explicit limitations
+- The initial backend supports one configured owner, not full multi-tenant user management/RBAC. The JSON state file is bounded to 4 MB. No real analytics collection, scheduled remote jobs, browser automation, worker leases, API-key issuance, backup restore, campaign activation or traffic generation is enabled.
+- Operational screens intentionally show empty/unavailable state. Demo browser storage is local; LIVE data is never loaded from fixtures. No map coordinates are invented; country distribution is a labeled table with an ornamental globe icon.
+- The private analyzer has tests but is not connected to the PHP application; no Python service or Cloudways configuration is assumed.
+- Original visual references were not available. The first UI implements the written violet/light design using a compact shadcn-style Radix Slot/CVA primitive, not the complete shadcn component inventory.
+- Dependency ranges are provisional until a reviewed lockfile and audit are obtained. The initial validation workflow is not a release workflow; do not publish a digiops-release until the actual target parser, paths, persistent-state protection and staging smoke/rollback are verified.
+- Pilot auth needs HTTPS, an externally configured owner password hash, private storage, app origin and session configuration. No default password. DNS proof is necessary but insufficient to enable execution. No live data permitted until consent and abuse controls are reviewed.
+- Browser mode selection currently resets to DEMO on route navigation. Cross-route live mode and full editor behavior need integration QA.
+- No claim of successful tests or deployment until CI reports results.
+
+## Local setup
+Frontend: cd frontend, npm install, npm run test, npm run typecheck, npm run build. Mount exported files at /webpulse/. PHP: set WEBPULSE_CODE_ROOT, WEBPULSE_STORAGE (absolute private folder), WEBPULSE_APP_ORIGIN (HTTPS origin), WEBPULSE_OWNER_PASSWORD_HASH (password_hash output, provision securely), WEBPULSE_MOUNT. Route /webpulse/api/v1/* to public/api/index.php?route=*. Run php backend/tests/store.php. Python: cd ai-backend, install requirements, python -m pytest. No automatic remote tests.

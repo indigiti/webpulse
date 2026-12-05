@@ -31,7 +31,7 @@ final class Store {
             } else $state=['schemaVersion'=>1,'projects'=>[],'campaigns'=>[],'logs'=>[],'loginAttempts'=>[]];
             if(!array_key_exists('reviews',$state))$state['reviews']=[];
             if(!is_array($state['reviews']))throw new RuntimeException('Invalid reviews state');
-            foreach(['measurements','monitoring','networkProbes','siteAudits','evidence','dailyReviews'] as $k){if(!array_key_exists($k,$state))$state[$k]=[];if(!is_array($state[$k]))throw new RuntimeException('Invalid '.$k.' state');}
+            foreach(['measurements','monitoring','networkProbes','siteAudits','evidence','dailyReviews','siteDiagnostics','uptimeChecks'] as $k){if(!array_key_exists($k,$state))$state[$k]=[];if(!is_array($state[$k]))throw new RuntimeException('Invalid '.$k.' state');}
             $result=$fn($state);
             if($write){
                 $json=json_encode($state,JSON_THROW_ON_ERROR|JSON_UNESCAPED_SLASHES);

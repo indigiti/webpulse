@@ -64,6 +64,7 @@ jobs:
       - run: php backend/tests/site-intelligence.php
       - run: php backend/tests/evidence.php
       - run: php backend/tests/daily-review.php
+      - run: php backend/tests/diagnostics.php
   python:
     runs-on: ubuntu-latest
     steps:

@@ -3,6 +3,8 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require __DIR__.'/../src/Api.php';
 try{
+    $rotate=count($argv)===2&&$argv[1]==='--rotate';
+    if(count($argv)!==1&&!$rotate)throw new InvalidArgumentException('Usage: setup-owner.php [--rotate]');
     configureRuntime();
     $root=runtimeStorage();
     $store=new Store($root);
@@ -13,14 +15,15 @@ try{
     if(strlen($password)<16||strlen($password)>72||str_contains($password,"\0"))throw new RuntimeException('Use a password of 16–72 bytes');
     $hash=password_hash($password,PASSWORD_DEFAULT);
     unset($password);
-    $store->transact(function(&$s)use($root,$hash){
+    $store->transact(function(&$s)use($root,$hash,$rotate){
         $target=$root.'/owner.hash';
-        if(is_link($target)||file_exists($target))throw new RuntimeException('Owner already provisioned; existing credentials are preserved');
+        if($rotate){if(privateOwnerHash()===null)throw new RuntimeException('No existing owner credential; run initial setup');}
+        elseif(is_link($target)||file_exists($target))throw new RuntimeException('Owner already provisioned; existing credentials are preserved');
         $tmp=tempnam($root,'credential-');
         if($tmp===false)throw new RuntimeException('Credential storage unavailable');
         try{
             if(!chmod($tmp,0600)||file_put_contents($tmp,$hash."\n")!==strlen($hash)+1||!rename($tmp,$target))throw new RuntimeException('Credential write failed');
         }finally{if(is_file($tmp))unlink($tmp);}
     },false);
-    echo "Owner configured. No password or hash printed.\n";
+    echo ($rotate?"Owner credential rotated; existing sessions invalidated on next authenticated request.":"Owner configured. No password or hash printed.").PHP_EOL;
 }catch(Throwable $e){fwrite(STDERR,'Owner setup failed: '.$e->getMessage().PHP_EOL);exit(1);}

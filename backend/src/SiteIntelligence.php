@@ -32,8 +32,19 @@ function inspectHtml(string $html):array{
         $check('robots','Robots meta indexability hint',!preg_match('/(?:^|[\s,])(?:noindex|none)(?:$|[\s,])/',$robots),'HTML meta only; HTTP headers, robots.txt and search indexing not checked'),
         $check('jsonld','JSON-LD syntax',$jsonld->length===0?null:$invalid===0,$invalid.' invalid of '.$jsonld->length.' blocks; schema semantics not checked')
     ];
+    // Hash normalized main/article text when available; never retain the original text.
+    $main=$xp->query('//main|//article')->item(0)??$doc->getElementsByTagName('body')->item(0);
+    $contentHash=null;
+    if($main){$clone=$main->cloneNode(true);$remove=[];foreach(['script','style','noscript','nav','footer','header'] as $tag)foreach($clone->getElementsByTagName($tag) as $node)$remove[]=$node;
+        foreach($remove as $node)if($node->parentNode)$node->parentNode->removeChild($node);
+        $text=trim(preg_replace('/\s+/u',' ',$clone->textContent)??'');if($text!=='')$contentHash=hash('sha256',$text);}
+    $technology=[];$generator=strtolower($meta('generator')->item(0)?->nodeValue??'');
+    if(str_contains($generator,'wordpress')||str_contains($html,'/wp-content/'))$technology[]='WordPress marker';
+    if(str_contains($html,'/_next/'))$technology[]='Next.js asset marker';
+    if(str_contains($html,'/cdn/shop/'))$technology[]='Shopify asset marker';
+    if(str_contains($generator,'drupal'))$technology[]='Drupal generator marker';
     $evaluated=count(array_filter($checks,fn($c)=>$c['pass']!==null));$passed=count(array_filter($checks,fn($c)=>$c['pass']===true));
-    return ['checks'=>$checks,'evaluated'=>$evaluated,'passed'=>$passed,'score'=>$evaluated?round(100*$passed/$evaluated):null,'images'=>$images->length,'missingAlt'=>$missing];
+    return ['checks'=>$checks,'evaluated'=>$evaluated,'passed'=>$passed,'score'=>$evaluated?round(100*$passed/$evaluated):null,'images'=>$images->length,'missingAlt'=>$missing,'contentHash'=>$contentHash,'technologyMarkers'=>$technology];
 }
 function intelligenceRows(array $s):array{return array_values(array_filter($s['siteAudits']??[],fn($r)=>($r['tenantId']??null)==='pilot-owner'));}
 function saveHtmlAudit(array &$s,array $b,int $now):array{
@@ -44,6 +55,9 @@ function saveHtmlAudit(array &$s,array $b,int $now):array{
     if(!str_starts_with($path,'/')||str_starts_with($path,'//')||preg_match('/[\\\\?#\x00-\x20]/',$path))bad('Use a relative page path without query or fragment');
     $html=$b['html']??null;if(!is_string($html))bad('HTML snapshot required');
     if(count($s['siteAudits']??[])>=150)throw new HttpError(409,'Audit capacity reached; archive before importing more');
-    $r=entity(['projectId'=>$p['id'],'path'=>$path,'mode'=>'LIVE','provenance'=>'operator-supplied HTML snapshot; not fetched or independently verified','observedAt'=>gmdate(DATE_ATOM,$now),'report'=>inspectHtml($html)]);
+    $report=inspectHtml($html);$previous=null;
+    foreach(intelligenceRows($s) as $old)if($old['projectId']===$p['id']&&$old['path']===$path&&isset($old['report']['contentHash'])&&($previous===null||$old['observedAt']>=$previous['observedAt']))$previous=$old;
+    $report['contentComparison']=$previous&&$report['contentHash']!==null?['status'=>hash_equals($previous['report']['contentHash'],$report['contentHash'])?'unchanged':'changed','previousAt'=>$previous['observedAt']]:['status'=>'no comparable snapshot','previousAt'=>null];
+    $r=entity(['projectId'=>$p['id'],'path'=>$path,'mode'=>'LIVE','provenance'=>'operator-supplied HTML snapshot; not fetched or independently verified','observedAt'=>gmdate(DATE_ATOM,$now),'report'=>$report]);
     $s['siteAudits'][]=$r;audit($s,'site.audit.snapshot',$r['id']);return $r;
 }

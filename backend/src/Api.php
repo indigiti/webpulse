@@ -62,6 +62,7 @@ function planData(array $b):array{
 }
 function dispatch(Store $store,string $method,string $path):array{
     if($method==='GET'&&$path==='health'){$store->transact(fn($s)=>true,false);return ['php'=>'reachable','storage'=>'configured','authentication'=>accounts()?'configured':'setup_required','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];}
+    if($method==='POST'&&$path==='auth/request-link')return requestEmailLink($store,time());
     if($method==='POST'&&$path==='auth/link'){
         $b=body();$account=consumeOwnerLink($b['token']??null,time());
         if(!session_regenerate_id(true))throw new RuntimeFault('SESSION_ROTATION','Secure session could not be established.');

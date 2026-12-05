@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/** Short-lived bearer links, issued only by a trusted CLI operator.
+/** Short-lived bearer links, issued by a trusted CLI operator or to a privately configured mailbox.
  * State is deliberately separate from the application's backup/restore data.
  * No raw token is stored; issue and consume are serialized under a private lock.
  */
@@ -34,8 +34,11 @@ function loginLinkTransaction(callable $fn):mixed{
  */
 function initializeLinkOwner(Store $store):void{
     if(PHP_SAPI!=='cli')throw new HttpError(403,'CLI operator required');
-    $store->transact(function(&$s){
-        if(getenv('WEBPULSE_OWNER_PASSWORD_HASH')||privateOwnerHash()!==null)throw new HttpError(409,'Owner already provisioned; omit --initialize-owner');
+    provisionLinkOwner($store,false);
+}
+function provisionLinkOwner(Store $store,bool $allowExisting):void{
+    $store->transact(function(&$s)use($allowExisting){
+        if(getenv('WEBPULSE_OWNER_PASSWORD_HASH')||privateOwnerHash()!==null){if($allowExisting)return;throw new HttpError(409,'Owner already provisioned; omit --initialize-owner');}
         $root=realpath(runtimeStorage());if($root===false)throw new RuntimeFault('LINK_STORAGE','Private storage unavailable');
         $target=$root.'/owner.hash';
         if(is_link($target)||file_exists($target))throw new RuntimeFault('LINK_STORAGE','Existing owner credential preserved');
@@ -65,6 +68,10 @@ function consumeOwnerLink(mixed $token,int $now):array{
         if(!is_array($link)||!is_int($link['expires']??null)||$link['expires']<=$now){$state['link']=null;return ['status'=>'invalid'];}
         if(!$owner||$owner['role']!=='owner'||!is_string($link['credentialVersion']??null)||!hash_equals($link['credentialVersion'],hash('sha256',$owner['hash']))){$state['link']=null;return ['status'=>'invalid'];}
         if(!is_string($token)||!preg_match('/^[a-f0-9]{64}$/D',$token)||!is_string($link['digest']??null)||!hash_equals($link['digest'],hash('sha256',$token)))return ['status'=>'invalid'];
+        if(isset($link['emailConfigDigest'])){
+            $config=emailLinkConfig();
+            if(!$config||!hash_equals($link['emailConfigDigest'],emailLinkConfigDigest($config))){$state['link']=null;return ['status'=>'invalid'];}
+        }
         // Consume durably before returning a credential to the session issuer.
         $state['link']=null;
         return ['status'=>'ok','account'=>$owner];
@@ -72,4 +79,51 @@ function consumeOwnerLink(mixed $token,int $now):array{
     if($result['status']==='limited')throw new HttpError(429,'Too many sign-in attempts; try again later');
     if($result['status']!=='ok')throw new HttpError(401,'This sign-in link is invalid, expired or already used');
     return $result['account'];
+}
+
+/** Explicit host-side opt-in. Never accept recipient/sender from an HTTP request. */
+function emailLinkConfig():?array{
+    $root=realpath(runtimeStorage());if($root===false)return null;
+    $path=$root.'/passwordless-email.json';
+    if(!file_exists($path)&&!is_link($path))return null;
+    if(is_link($path)||!is_file($path)||!is_readable($path)||(fileperms($path)&0077)!==0||filesize($path)>4096)throw new RuntimeFault('EMAIL_LINK_CONFIG','Email sign-in configuration is unsafe or invalid');
+    $c=json_decode((string)file_get_contents($path),true,8,JSON_THROW_ON_ERROR);
+    if(!is_array($c)||($c['enabled']??null)!==true)return null;
+    foreach(['recipient','sender'] as $key){
+        $v=$c[$key]??null;
+        if(!is_string($v)||strlen($v)>254||!preg_match('/^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.-]+$/D',$v)||!filter_var($v,FILTER_VALIDATE_EMAIL))throw new RuntimeFault('EMAIL_LINK_CONFIG','Email sign-in configuration is invalid');
+    }
+    return ['recipient'=>$c['recipient'],'sender'=>$c['sender'],'initializeOwner'=>($c['initializeOwner']??false)===true];
+}
+function emailLinkConfigDigest(array $c):string{return hash('sha256',json_encode($c,JSON_THROW_ON_ERROR));}
+function requestEmailLink(Store $store,int $now,?callable $transport=null):array{
+    $c=emailLinkConfig();
+    if(!$c)throw new HttpError(503,'Email sign-in is not configured. Contact the hosting administrator.');
+    $origin=configuredOrigin();$mount=getenv('WEBPULSE_MOUNT')?:'/webpulse/';
+    if(!preg_match('#^/(?:[A-Za-z0-9_-]+/)*$#D',$mount))throw new RuntimeFault('EMAIL_LINK_CONFIG','Invalid workspace mount');
+    if($transport===null&&!function_exists('mail'))throw new HttpError(503,'Email delivery is unavailable. Contact the hosting administrator.');
+    // Only the private host config may authorize creation of an unprovisioned owner.
+    if($c['initializeOwner']&&!isset(accounts()['owner']))provisionLinkOwner($store,true);
+    $owner=accounts()['owner']??null;
+    if(!$owner||$owner['role']!=='owner')throw new HttpError(503,'Owner setup is required. Contact the hosting administrator.');
+    $token=bin2hex(random_bytes(32));$digest=hash('sha256',$token);
+    $reserved=loginLinkTransaction(function(&$s)use($now,$owner,$digest,$c){
+        $s['emailRequests']=array_values(array_filter($s['emailRequests']??[],fn($t)=>is_int($t)&&$t>$now-3600));
+        // Do not invalidate an outstanding CLI or email link merely because someone requests email.
+        if(count($s['emailRequests'])>=3||($s['emailRequests']&&max($s['emailRequests'])>$now-300)||is_array($s['link'])&&($s['link']['expires']??0)>$now)return false;
+        $s['emailRequests'][]=$now;
+        $s['link']=['digest'=>$digest,'credentialVersion'=>hash('sha256',$owner['hash']),'expires'=>$now+300,'emailConfigDigest'=>emailLinkConfigDigest($c)];
+        return true;
+    });
+    if(!$reserved)return ['accepted'=>true];
+    $url=$origin.$mount.'login/#token='.$token;
+    $body="Open this one-time WebPulse owner sign-in link:\n\n".$url."\n\nIt expires in five minutes and can be used only once. If you did not request it, ignore this email.";
+    $ok=false;
+    try{$ok=$transport!==null?$transport($c['recipient'],$c['sender'],$body):@mail($c['recipient'],'WebPulse secure sign-in link',$body,['From'=>$c['sender'],'Content-Type'=>'text/plain; charset=UTF-8']);}
+    catch(Throwable){$ok=false;}
+    if($ok!==true){
+        loginLinkTransaction(function(&$s)use($digest){if(is_array($s['link'])&&hash_equals((string)($s['link']['digest']??''),$digest))$s['link']=null;});
+        throw new HttpError(503,'Email delivery could not be accepted by the server. Contact the hosting administrator.');
+    }
+    return ['accepted'=>true];
 }

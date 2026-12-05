@@ -73,3 +73,16 @@ test('one-time link is scrubbed and requires confirmation before sign-in',async(
  await expect(page.getByRole('heading',{name:'Explore your projects'})).toBeVisible();
  expect(redeemed).toBe(1);
 });
+
+test('browser requests passwordless email without entering an address or password',async({page})=>{
+ let requested=0;
+ await page.route('**/api/v1/**',async route=>{
+  const p=new URL(route.request().url()).pathname.split('/api/v1/')[1];
+  if(p==='auth/request-link'){expect(route.request().postDataJSON()).toEqual({});requested++;return route.fulfill({json:{data:{accepted:true}}})}
+  return route.fulfill({status:401,json:{error:{message:'Sign in required'}}});
+ });
+ await page.goto('/webpulse/login/');
+ await page.getByRole('button',{name:'Email me a secure sign-in link'}).click();
+ await expect(page.getByText(/Check the configured administrator mailbox/)).toBeVisible();
+ expect(requested).toBe(1);
+});

@@ -3,7 +3,13 @@ declare(strict_types=1);
 /** Low-rate, explicitly identified service tests. No browser, cookies, analytics,
  * external assets, arbitrary headers, redirects, proxies, or audience simulation.
  */
-function syntheticEnabled():bool{return getenv('WEBPULSE_SYNTHETIC_ENABLED')==='1'&&function_exists('curl_init')&&defined('FILTER_FLAG_GLOBAL_RANGE');}
+function syntheticEnabled():bool{
+    $flag=getenv('WEBPULSE_SYNTHETIC_ENABLED');
+    // Known staging installation may use owner-initiated, verified low-rate checks
+    // without SSH configuration. Any explicit host override takes precedence.
+    $allowed=$flag===false?(registeredPrivateRoot()!==null&&runtimeOrigin()==='https://stage.digiti.in'):$flag==='1';
+    return $allowed&&function_exists('curl_init')&&defined('FILTER_FLAG_GLOBAL_RANGE');
+}
 function syntheticRows(array $s,string $key):array{return array_values(array_filter($s[$key]??[],fn($r)=>($r['tenantId']??null)==='pilot-owner'));}
 function syntheticPath(mixed $path):string{
     // Public content only; no query, percent-encoding, fragments or traversal.
@@ -74,7 +80,7 @@ function syntheticFinish(array &$s,string $id,array $result,int $now):array{
     replaceOwned($s['syntheticPlans'],revise($p,$changes));audit($s,'synthetic.finish',$id);return $r;
 }
 function syntheticTick(Store $store,?string $id=null):?array{
-    if(!syntheticEnabled())throw new HttpError(503,'Host must enable synthetic HTTP testing and PHP cURL/global IP validation');
+    if(!syntheticEnabled())throw new HttpError(503,'Synthetic HTTP testing is disabled or PHP cURL/global IP validation is unavailable');
     $run=$store->transact(fn(&$s)=>syntheticClaim($s,time(),$id));
     if(!$run)return null;
     // Recheck pause/verification immediately before I/O. One in-flight request may finish.

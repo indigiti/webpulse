@@ -3,6 +3,7 @@ declare(strict_types=1);
 require __DIR__.'/../src/Api.php';
 function sc(bool $v):void{if(!$v)throw new RuntimeException('Synthetic assertion failed');}
 function sr(callable $fn,int $status):void{try{$fn();throw new LogicException('Expected rejection');}catch(HttpError $e){sc($e->status===$status);}}
+putenv('WEBPULSE_SYNTHETIC_ENABLED=0');sc(!syntheticEnabled());putenv('WEBPULSE_SYNTHETIC_ENABLED');sc(!syntheticEnabled());
 $now=time();$p=entity(['canonicalOrigin'=>'https://example.org','verificationStatus'=>'verified','verifiedAt'=>gmdate(DATE_ATOM,$now-1)]);
 $s=['projects'=>[$p],'syntheticPlans'=>[],'syntheticRuns'=>[],'logs'=>[]];
 $b=['projectId'=>$p['id'],'path'=>'/about/','intervalMinutes'=>15,'durationHours'=>1,'authorized'=>true];

@@ -1,62 +1,77 @@
-# WebPulse — Website Traffic Intelligence SaaS
+# WebPulse — Website Intelligence and Authorized Monitoring
 
-**Status:** Product and engineering blueprint only. No running application, analytics collector, traffic delivery engine, or deployed service has been implemented by these documents.
+**Status: Blueprint / specification only (5 December 2026). No dashboard application, production collector, scheduler, or worker has been built or deployed.**
 
-WebPulse is a multi-project website analytics and campaign management dashboard. Its visual direction comes from the five user-provided TrafficPeak dashboard screenshots: a dark purple workspace, slim left navigation, gradient activity strip, metric cards, global audience visualization, recent-visit table, trend chart, project list and three-panel campaign editor.
+WebPulse is a multi-project website analytics, campaign-planning and explicitly authorized test-monitoring SaaS. Its design direction is informed by five TrafficPeak interface screenshots supplied by the product owner. WebPulse uses an original brand and does not reproduce TrafficPeak's trademarks or claim to sell real visitors.
 
-> **Truth-in-analytics principle:** A recorded visit must come from a genuine, measured, consent-compliant browser event on an authorized website. Planned traffic is a **target**, not guaranteed delivery. Synthetic demo events must never be presented as real traffic or used to inflate third-party analytics, advertising, SEO rankings, or engagement metrics.
+**Truth in analytics:** LIVE = real, consent-compliant first-party measurements; TEST = bounded and identifiable checks against approved targets; DEMO = synthetic local fixtures. These modes have separate data stores and counters. A visit target is not delivered traffic. No simulated event is ever reported as readership, ad engagement, SEO performance or AI referral.
 
-## Agreed stack
+## Agreed V1 stack
 
-| Layer | Technology | Responsibility |
-| --- | --- | --- |
-| Web | Next.js App Router + React + TypeScript | Responsive dashboard |
-| Styling | Tailwind CSS + shadcn/ui | UI components and design tokens |
-| Integrations | PHP (WordPress plugin / shortcode, optional) | Site ownership verification and tracking snippet installation |
-| API | Python + FastAPI + Pydantic | Projects, campaigns, reporting, visitor telemetry |
-| MVP persistence | Server-only JSON files | Synthetic seed data and a single-process development proof of concept |
-| Production persistence | PostgreSQL (future) | ACID writes, tenants, visits and aggregates |
-| Real-time UX | Polling first, then SSE/WebSockets if needed | Freshness without pretending that demo data is live |
+| Layer | Technology | Decision |
+|---|---|---|
+| Frontend | Next.js App Router, React, TypeScript | Static export to Cloudways; all mutations go to PHP |
+| Styling and UI | Tailwind CSS, shadcn/ui, Lucide React | Responsive dark/light dashboard |
+| Data visualization | Recharts + accessible map/table | Demo/live provenance on every statistic |
+| Application API | PHP 8.2+ | **Authoritative** sessions, access control, CRUD, reporting, scheduling |
+| AI/analysis | Python 3 + FastAPI | Optional private service, never the owner of application storage |
+| Browser test | Playwright + Chromium | Later phase, isolated authorized staging only |
+| MVP storage | Private JSON / JSONL | Single-host, single-writer, development and bounded pilot |
+| Scheduler | PHP CLI via approved Cron | Durable scoped jobs and emergency stop |
+| Site connector | Optional PHP/WordPress plugin | First-party installation and verification |
+| CI/CD | GitHub Actions -> DigiOps | Verified release artifact and rollback |
+| Hosting | Cloudways + optional approved worker VPS | No persistent Next.js Node runtime |
 
-The UI can start as a Next.js static export **only if all dynamic operations live behind FastAPI**. Static export does not support Next.js runtime-only server functionality. For server-rendered/authenticated needs, deploy Next.js with its server runtime instead.
+**Key compatibility:** Next.js `output: 'export'` excludes request-time Next server features (server actions, runtime cookies, server middleware/proxy, dynamic routes without static params). Use static routes, e.g. `/projects/detail/?id=<uuid>`, and same-origin PHP `/api/v1`. Treat Cloudways and DigiOps deployment capabilities as gated by a working proof, not assumptions.
 
-## Read the blueprint in order
+## Product specification — read in this order
 
-1. [Product requirements and acceptance](docs/01-product-requirements.md)
-2. [Screenshot-based dashboard UI specification](docs/02-dashboard-ui-reference.md)
-3. [System architecture and repo layout](docs/03-architecture.md)
-4. [REST API and telemetry contract](docs/04-api-contract.md)
-5. [JSON model and migration plan](docs/05-json-data-model.md)
-6. [Security, consent, and operational constraints](docs/06-security-privacy.md)
-7. [Build roadmap, QA, and definition of done](docs/07-roadmap-and-qa.md)
-8. [Screenshot-to-feature traceability](docs/08-reference-mapping.md)
-9. [Decisions and open questions](docs/09-decisions.md)
+1. [Product requirements, metrics, acceptance](docs/01-product-requirements.md)
+2. [Dashboard design specification](docs/02-dashboard-ui-reference.md)
+3. [Component and system architecture](docs/03-architecture.md)
+4. [PHP, collector, and FastAPI API contracts](docs/04-api-contract.md)
+5. [Private JSON data model, consistency, migration](docs/05-json-data-model.md)
+6. [Security, consent, abuse prevention](docs/06-security-privacy.md)
+7. [Release roadmap and test gates](docs/07-roadmap-and-qa.md)
+8. [Five screenshot-to-feature mapping](docs/08-reference-mapping.md)
+9. [Architectural decisions and blockers](docs/09-decisions.md)
+10. [DigiOps and Cloudways release contract](docs/10-digiops-deployment.md)
+11. [Master engineering blueprint](docs/WEBPULSE-MASTER-BLUEPRINT.md)
 
-Reference fixture: [synthetic demo dataset](examples/demo-data.json).
+Sample data: [synthetic demo fixture](examples/demo-data.json). Contributor guardrails: [AGENTS.md](AGENTS.md).
 
-## MVP boundary
+## MVP
 
-- Working sidebar navigation: Dashboard, Projects, Project Detail.
-- Dashboard: page visits, unique visitors, geography panel, recent visits and daily trend with **demo** indicators.
-- Projects: create, search, list, open and edit authorized domains.
-- Campaign editor: type/source, audience, geography, device mix, journey goals, saved drafts, activation state.
-- API: validated project and campaign CRUD; simulated reports generated **only from labeled demo fixtures**.
-- Authentication and ownership verification required before collecting events from any website.
-- No billing integration, claims of guaranteed traffic, auto-browsing, synthetic clicks, or hidden activity creation in MVP.
+- Original WebPulse shell, project list, project editor and an analytics overview that genuinely respond to navigation, filters, forms, and visible DEMO data.
+- Verified site/project registration, limited RBAC, draft/active/paused campaign plans, dashboard metrics and redacted recent events.
+- Explicit mode indicator (LIVE / TEST / DEMO) and source timestamp on every report.
+- Persistent project and configuration JSON behind PHP, separate from compiled public assets and Git.
+- PHP-operated checks later; Python analysis optional, graceful fallback if unavailable.
+- No monetization, misleading real-time indicators, artificial traffic generation, deceptive attribution, or production load testing.
 
-## Planned repository structure
+## Suggested code layout (not yet implemented)
 
 ~~~text
-apps/
-  web/                  # Next.js + React + Tailwind + shadcn/ui
-  api/                  # FastAPI, Pydantic, JSON store and tests
-integrations/
-  wordpress/            # Optional PHP install and shortcode
-examples/
-  demo-data.json        # Synthetic fixture, no personal data
-docs/                   # Approved product and engineering specs
+frontend/                       # Next.js static-export dashboard
+backend/public/api/index.php    # PHP same-origin API entrypoint
+backend/src/                    # Auth, projects, campaigns, storage, reports, jobs
+backend/bin/                    # Approved PHP CLI cron jobs
+ai-backend/app/                 # FastAPI private analyzer
+engine/http/                    # Bounded authorized health checks
+engine/browser/                 # Isolated staging browser checks, later phase
+integrations/wordpress/         # Optional site connector
+storage/schema/                 # Schemas only; not live customer data
+examples/demo-data.json        # Synthetic fixture; not production events
+deploy/digiops/                 # Release mapping and smoke-test scripts
+docs/                           # Design and product specification
+.github/workflows/              # Validation and digiops-release artifact
 ~~~
 
-**Next implementation:** scaffold apps/web and apps/api using the phase gates in the roadmap. Do not treat this repository as a running system until those gates pass.
+## Build evidence and references
 
-Official references: https://nextjs.org/docs/app/guides/static-exports ; https://fastapi.tiangolo.com/tutorial/cors/ ; https://ui.shadcn.com/docs/installation/next .
+The repo currently contains documentation, not implementation. Follow each phase's acceptance gate before claiming it is done. Verify the DigiOps manifest parser/target mapping before writing a release workflow.
+
+- Next.js static export: https://nextjs.org/docs/app/guides/static-exports
+- Cloudways private_html: https://support.cloudways.com/en/articles/5123384-securing-app-configuration-files-in-private_html-folder
+- DigiOps architecture: https://github.com/indigiti/DigiOps/blob/main/docs/ARCHITECTURE.md
+- DigiOps deployment rules: https://github.com/indigiti/DigiOps/blob/main/docs/CLOUDWAYS-RULESET.md

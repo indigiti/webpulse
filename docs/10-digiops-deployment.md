@@ -1,0 +1,62 @@
+# 10 — DigiOps and Cloudways deployment specification
+
+**Source evidence:** `indigiti/DigiOps/docs/ARCHITECTURE.md` and `docs/CLOUDWAYS-RULESET.md`, plus `indigiti/scrm/.github/workflows/digiops-release.yml` as an artifact naming precedent. Do not assume the screenshot product, WebPulse and DigiOps are already integrated.
+
+## Deployment topology
+
+**Source:** `indigiti/webpulse`, branch `main`. CI checks out exact commit, runs tests, builds Next.js `out/` and bundles PHP entrypoint/private code. GitHub Actions produces an artifact with the name `digiops-release`. DigiOps verifies source commit, run, artifact identity and digest, then stages and publishes to an approved target. No PR-driven production deployment.
+
+**Proposed paths — require DigiOps registration proof:**
+
+~~~text
+public_html/webpulse/
+  index.html, _next/, ...         # static exported web
+  api/index.php                   # same-origin PHP entrypoint/dispatcher
+private_html/webpulse/
+  app/                            # deployable PHP classes/vendor as approved
+  build/                          # deployable metadata/version; optional
+  storage/                        # PERSISTENT: never in ZIP / never removed in rollback
+  backup/                         # PERSISTENT off-release recovery
+~~~
+
+DigiOps control-plane state under `private_html/digiops/` is a separate application and must not be mutated. WebPulse does **not** inherit DigiOps's `cloudways` bootstrap branch workflow; that branch belongs to `indigiti/DigiOps` itself. WebPulse source remains on `main`.
+
+## Artifact structure (proposed, must verify parser)
+
+~~~text
+release/
+  public/           # built Next.js out/ and PHP public API entrypoint
+  private/          # deployable PHP application code only
+  RELEASE.json      # schema validated against actual DigiOps release parser
+~~~
+
+No credentials, runtime storage, uploaded visitor data, sessions, .env secrets or backups may be packaged. Hidden files are included only when explicitly approved. Do not code a guess at the manifest schema. Confirm exact parser, required keys, root mapping, checksum validation, release name, timestamp and artifact acceptance path first.
+
+## GitHub Actions contract
+
+Trigger validation on PR and main; only main/manual approved workflow generates a deployable artifact. Steps: checkout exact SHA; pinned Node install; frontend typecheck/lint/tests/build; PHP syntax/tests; Python lint/tests if module present; artifact scanner for secrets and banned runtime files; static subpath smoke tests; package; upload `digiops-release` with `include-hidden-files: true` only if needed; record artifact run ID, commit SHA and digest. DigiOps deployment is an explicit separate action, not automatically triggered by artifact upload.
+
+## Cloudways prerequisites
+
+- Confirm app web root and route mapping: `/webpulse/` static HTML and `/webpulse/api/v1` PHP dispatcher. A static export's `basePath` must match the deployed mount at build time.
+- Confirm PHP 8.2+ and required extensions, path restrictions, writability and session storage. Never create public storage directories.
+- Confirm Cron via Cloudways-approved app mechanism; no assumption of long-running Python/Node process.
+- Keep FastAPI worker on a separately approved runtime only if necessary. Service-to-service TLS, authentication and egress ACL.
+- Confirm isolated test target; no browser worker test traffic into production ad pixels or normal visit reports.
+- Validate data protection and retention rules before collector enablement.
+
+## Release runbook
+
+1. Inspect DigiOps schema and registration; approve WebPulse target and mapping.
+2. Freeze schema/backup plan; produce release with exact source SHA; run CI and archive test report.
+3. Check artifact digest, path traversal, unexpected files, allowed roots and compatibility.
+4. Snapshot current WebPulse executable release and checksum persistent JSON state; do not restore old JSON as part of ordinary code rollback.
+5. Stage and publish transactionally through DigiOps; per-app operation lock and request correlation.
+6. Probe `/webpulse/`, asset paths, `/api/v1/health`, CSRF/login, canary project read/save, mode visibility and worker state (if enabled).
+7. Record deploy success separately from health outcome, in line with DigiOps semantics.
+8. If health is unacceptable, roll back executable release only using documented compatibility plan; verify JSON still present and schema readable.
+9. Perform recovery drill in staging; include exact installed SHA/artifact/digest in release notes.
+
+## Hard deployment blockers
+
+Missing artifact parser/manifest compatibility; ambiguous public/private mapping; JSON living in deploy path; unavailable rollback; any secret in ZIP; unverified PHP routing; unapproved staging test endpoint; or a non-idempotent migration that cannot be safely reversed.

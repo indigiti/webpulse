@@ -1,0 +1,32 @@
+# Config and secret material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.secret
+# Durable runtime state
+storage/data/
+storage/runtime/
+storage/private/
+private_html/
+var/
+runtime/
+logs/
+backups/
+sessions/
+# Build and dependencies
+node_modules/
+.next/
+out/
+dist/
+vendor/
+__pycache__/
+.pytest_cache/
+.venv/
+coverage/
+*.log
+.DS_Store
+# DigiOps release contains deployable code only
+release/

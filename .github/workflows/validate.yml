@@ -13,7 +13,19 @@ on:
 permissions:
   contents: read
 jobs:
+  activation-preflight:
+    name: Check owner activation configuration
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 deploy/digiops/test_activation.py
+      - name: Validate owner activation secret (never print value)
+        env:
+          WEBPULSE_ACTIVATE_OWNER: ${{ github.event_name == 'workflow_dispatch' && inputs.activate_owner_setup && 'true' || 'false' }}
+          WEBPULSE_SETUP_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.activate_owner_setup && secrets.WEBPULSE_SETUP_KEY || '' }}
+        run: python3 deploy/digiops/activation.py
   frontend:
+    needs: activation-preflight
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -55,6 +67,7 @@ jobs:
           path: frontend/out/
           if-no-files-found: error
   php:
+    needs: activation-preflight
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,6 +88,7 @@ jobs:
       - run: php backend/tests/email-link.php
       - run: php backend/tests/owner-setup.php
   python:
+    needs: activation-preflight
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -2,7 +2,7 @@
 import hashlib
 import json
 import os
-import re
+from activation import activation_key
 import time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,6 +16,7 @@ def files():
 def main():
     if os.environ.get("GITHUB_REF") != "refs/heads/main" or os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         raise RuntimeError("Main branch staging promotion required")
+    key = activation_key(os.environ)
     if any(p.is_symlink() for p in RELEASE.rglob("*")):
         raise RuntimeError("Symlink in artifact")
     actual = files()
@@ -47,14 +48,7 @@ def main():
     # Always overwrite activation metadata, including on ordinary releases.
     # Only explicit manual main-branch builds may carry a short-lived digest.
     activation = {"schema":"WEBPULSE-OWNER-ACTIVATION/1","enabled":False}
-    key = os.environ.get("WEBPULSE_SETUP_KEY","")
-    if os.environ.get("WEBPULSE_ACTIVATE_OWNER") == "true":
-        if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
-            raise RuntimeError("Owner activation requires an explicit manual workflow")
-        if not re.fullmatch(r"[a-f0-9]{64}",key):
-            raise RuntimeError("Configure WEBPULSE_SETUP_KEY as a private 64-character random lowercase hexadecimal repository secret")
-        if len(set(key)) < 12:
-            raise RuntimeError("Activation key lacks sufficient character diversity")
+    if key is not None:
         issued = int(time.time())
         activation.update({"enabled":True,"sourceSha":meta["sourceSha"],"ciRunId":meta["ciRunId"],"origin":"https://stage.digiti.in","issuedAt":issued,"expiresAt":issued+86400,"digest":hashlib.sha256(key.encode("ascii")).hexdigest()})
     write_json(RELEASE / "private/build/owner-activation.json",activation)

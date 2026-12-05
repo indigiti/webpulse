@@ -3,7 +3,8 @@ declare(strict_types=1);
 ini_set('display_errors','0');
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 $root=getenv('WEBPULSE_CODE_ROOT')?:dirname(__DIR__,2);
-if(!is_file($root.'/src/Api.php')){$root=dirname(__DIR__,4).'/private_html/webpulse/app/backend';}
+if(!is_file($root.'/src/Api.php')){$root=dirname(__DIR__,3).'/private_html/webpulse/app/backend';}
+if(!is_file($root.'/src/Api.php')){http_response_code(503);echo json_encode(['error'=>['code'=>'UNAVAILABLE','message'=>'Application code is not configured']]);exit;}
 require_once $root.'/src/Api.php';
 $requestId=uuid();
 try{

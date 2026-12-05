@@ -26,6 +26,14 @@ jobs:
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+      - run: python3 ../deploy/digiops/package.py
+      - run: python3 ../deploy/digiops/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpulse-staging-candidate-not-for-deployment
+          path: release/
+          include-hidden-files: true
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: webpulse-preview-not-for-deployment

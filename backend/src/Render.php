@@ -30,7 +30,7 @@ function renderCapture(string $html,array $run):array{
     if($bytes===false||strlen($bytes)>262144||!str_starts_with($bytes,"\xff\xd8\xff"))throw new RuntimeException('Invalid screenshot');
     $image=getimagesizefromstring($bytes);
     if(!$image||$image[0]!==$size[0]||$image[1]!==$size[1]||$image[2]!==IMAGETYPE_JPEG)throw new RuntimeException('Unexpected screenshot dimensions');
-    $dir=renderDirectory(true);$id=$run['id'];
+    $dir=renderDirectory(true);if($dir===null)throw new RuntimeException('Private screenshot storage unavailable');$id=$run['id'];
     if(!preg_match('/^[a-f0-9-]{36}$/D',$id))throw new RuntimeException('Invalid screenshot identifier');
     $tmp=tempnam($dir,'shot-');if($tmp===false)throw new RuntimeException('Screenshot write failed');
     try{if(!chmod($tmp,0600)||file_put_contents($tmp,$bytes)!==strlen($bytes)||!rename($tmp,$dir.'/'.$id.'.jpg'))throw new RuntimeException('Screenshot write failed');}finally{if(is_file($tmp))unlink($tmp);}

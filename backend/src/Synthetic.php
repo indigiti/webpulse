@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
-/** Low-rate, explicitly identified service tests. No browser, cookies, analytics,
- * external assets, arbitrary headers, redirects, proxies, or audience simulation.
+/** Low-rate, explicitly identified service tests with optional offline snapshots.
+ * No live browser navigation, cookies, analytics, external assets, redirects or audience simulation.
  */
 function syntheticEnabled():bool{
     $flag=getenv('WEBPULSE_SYNTHETIC_ENABLED');
@@ -38,7 +38,7 @@ function syntheticCreate(array &$s,array $b,int $now):array{
     $s['syntheticPlans'][]=$r;audit($s,'synthetic.create',$r['id']);return $r;
 }
 function syntheticPause(array &$s,string $id,string $state='paused'):array{
-    $r=owned($s['syntheticPlans'],$id);$r=revise($r,['state'=>$state,'nextAt'=>null]);replaceOwned($s['syntheticPlans'],$r);audit($s,'synthetic.'.$state,$id);return $r;
+    $r=owned($s['syntheticPlans'],$id);if(in_array($r['state'],['stopped','completed'],true))return $r;$r=revise($r,['state'=>$state,'nextAt'=>null]);replaceOwned($s['syntheticPlans'],$r);audit($s,'synthetic.'.$state,$id);return $r;
 }
 function syntheticClaim(array &$s,int $now,?string $requested=null):?array{
     // A single global request per 60s, at most 12 per rolling hour and
@@ -85,7 +85,7 @@ function syntheticFinish(array &$s,string $id,array $result,int $now):array{
     replaceOwned($s['syntheticRuns'],$r);
     $p=owned($s['syntheticPlans'],$r['planId']);$changes=['lastOutcome'=>$r['outcome']];
     // Stop on any unexpected response or transport failure. Explicit new plan required.
-    if($r['outcome']!=='http-success')$changes+=['state'=>'paused','nextAt'=>null];
+    if($r['outcome']!=='http-success'&&$p['state']==='active')$changes+=['state'=>'paused','nextAt'=>null];
     replaceOwned($s['syntheticPlans'],revise($p,$changes));audit($s,'synthetic.finish',$id);return $r;
 }
 function syntheticTick(Store $store,?string $id=null):?array{

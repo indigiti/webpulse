@@ -27,5 +27,7 @@ $first=syntheticClaim($s,$now);sc($first['path']==='/about/'&&$first['viewport']
 syntheticFinish($s,$first['id'],['outcome'=>'http-success','statusCode'=>200,'durationMs'=>10,'bytes'=>20],$now+1);
 $second=syntheticClaim($s,$now+900);sc($second['path']==='/contact/');
 syntheticPause($s,$r['id'],'stopped');sc(syntheticClaim($s,$now+1800)===null);
+syntheticFinish($s,$second['id'],['outcome'=>'render-failed','statusCode'=>200,'durationMs'=>10,'bytes'=>20],$now+901);
+sc($s['syntheticPlans'][0]['state']==='stopped');sc(syntheticPause($s,$r['id'])['state']==='stopped');
 sc(renderConfig()===null);
 echo "Synthetic safety, schedule, pause and measurement tests passed (no outbound requests)\n";

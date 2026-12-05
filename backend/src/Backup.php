@@ -48,6 +48,6 @@ function restoreToEmpty(string $id,string $target):array{
     if(!$target||!$source||$target===$source||str_starts_with($target,$source.'/')||str_starts_with($source,$target.'/'))throw new RuntimeException('Recovery must be separate from live storage');
     if(count(array_diff(scandir($target)?:[],['.','..']))!==0)throw new RuntimeException('Recovery directory must be empty');
     $snapshot=backupRead($id);$recovery=new Store($target);
-    $recovery->transact(function(&$s)use($snapshot){$s=$snapshot['state'];$s['loginAttempts']=[];foreach($s['campaigns'] as &$p){if(($p['state']??'')==='active'){$p=revise($p,['state'=>'paused','nextReviewAt'=>null]);}}unset($p);audit($s,'backup.recovery_copy',$snapshot['meta']['id']);});
+    $recovery->transact(function(&$s)use($snapshot){$s=$snapshot['state'];$s['loginAttempts']=[];foreach($s['campaigns'] as &$p){if(($p['state']??'')==='active'){$p=revise($p,['state'=>'paused','nextReviewAt'=>null]);}}unset($p);foreach(($s['syntheticPlans']??[]) as $i=>$test)if($test['state']==='active')$s['syntheticPlans'][$i]=revise($test,['state'=>'paused','nextAt'=>null]);audit($s,'backup.recovery_copy',$snapshot['meta']['id']);});
     return ['id'=>$id,'status'=>'recovered_to_separate_directory','activePlansPaused'=>true];
 }

@@ -15,6 +15,7 @@ require_once __DIR__.'/Uptime.php';
 require_once __DIR__.'/BusinessReports.php';
 require_once __DIR__.'/Passwordless.php';
 require_once __DIR__.'/OwnerSetup.php';
+require_once __DIR__.'/Synthetic.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
 function body():array{
@@ -88,6 +89,15 @@ function dispatch(Store $store,string $method,string $path):array{
     authorizeRoute($actor['role'],$method,$path);
     if($path==='auth/me'&&$method==='GET')return $actor+['csrf'=>$_SESSION['csrf']];
     if($path==='auth/logout'&&$method==='POST'){$_SESSION=[];session_destroy();return ['signedOut'=>true];}
+    if($method==='GET'&&$path==='synthetic')return $store->transact(fn($s)=>syntheticDashboard($s),false);
+    if($method==='POST'&&$path==='synthetic'){$b=body();return $store->transact(fn(&$s)=>syntheticCreate($s,$b,time()));}
+    if($method==='POST'&&preg_match('#^synthetic/([a-f0-9-]{36})/(pause|run)$#D',$path,$m)){
+        if($m[2]==='pause')return $store->transact(fn(&$s)=>syntheticPause($s,$m[1]));
+        // Release the session lock so pause requests are not blocked by network I/O.
+        session_write_close();
+        $run=syntheticTick($store,$m[1]);
+        return ['run'=>$run,'message'=>$run?'Test finished':'No due authorized test; interval or global limit applies'];
+    }
     if($method==='GET'&&$path==='business-reports')return $store->transact(fn($s)=>businessRows($s),false);
     if($method==='POST'&&$path==='business-reports'){$b=body();return $store->transact(fn(&$s)=>saveBusinessReport($s,$b,time()));}
     if($method==='GET'&&$path==='evidence')return $store->transact(fn($s)=>evidenceRows($s),false);
@@ -124,7 +134,7 @@ function dispatch(Store $store,string $method,string $path):array{
         return $store->transact(function(&$s)use($p){if(count($s['projects'])>=100)bad('Project capacity reached');$s['projects'][]=$p;audit($s,'project.create',$p['id']);return $p;});
     }
     if($method==='POST'&&preg_match('#^projects/([a-f0-9-]{36})/(verification-challenge|verify)$#D',$path,$m)){
-        if($m[2]==='verification-challenge')return $store->transact(function(&$s)use($m){$p=owned($s['projects'],$m[1]);$p['challenge']=bin2hex(random_bytes(24));$p['challengeExpires']=time()+3600;$p['verificationStatus']='pending';$p['revision']++;foreach($s['campaigns'] as &$c)if($c['projectId']===$p['id']&&$c['state']==='active'){$c=revise($c,['state'=>'paused','nextReviewAt'=>null]);audit($s,'campaign.verification_reset',$c['id']);}unset($c);foreach($s['projects'] as &$x)if($x['id']===$p['id'])$x=$p;audit($s,'project.challenge',$p['id']);return ['record'=>'_webpulse.'.parse_url($p['canonicalOrigin'],PHP_URL_HOST),'value'=>$p['challenge']];});
+        if($m[2]==='verification-challenge')return $store->transact(function(&$s)use($m){$p=owned($s['projects'],$m[1]);$p['challenge']=bin2hex(random_bytes(24));$p['challengeExpires']=time()+3600;$p['verificationStatus']='pending';$p['revision']++;foreach($s['campaigns'] as &$c)if($c['projectId']===$p['id']&&$c['state']==='active'){$c=revise($c,['state'=>'paused','nextReviewAt'=>null]);audit($s,'campaign.verification_reset',$c['id']);}unset($c);foreach($s['syntheticPlans'] as &$test)if($test['projectId']===$p['id']&&$test['state']==='active')$test=revise($test,['state'=>'paused','nextAt'=>null]);unset($test);foreach($s['projects'] as &$x)if($x['id']===$p['id'])$x=$p;audit($s,'project.challenge',$p['id']);return ['record'=>'_webpulse.'.parse_url($p['canonicalOrigin'],PHP_URL_HOST),'value'=>$p['challenge']];});
         $p=$store->transact(fn($s)=>owned($s['projects'],$m[1]),false);if(empty($p['challenge'])||($p['challengeExpires']??0)<time())bad('Request a new challenge');
         $records=dns_get_record('_webpulse.'.parse_url($p['canonicalOrigin'],PHP_URL_HOST),DNS_TXT)?:[];$valid=false;foreach($records as $r)if(hash_equals($p['challenge'],$r['txt']??''))$valid=true;if(!$valid)bad('DNS proof not found');
         return $store->transact(function(&$s)use($p){$latest=owned($s['projects'],$p['id']);if($latest['revision']!==$p['revision']||($latest['challengeExpires']??0)<time())throw new HttpError(409,'Challenge changed or expired');$latest['verificationStatus']='verified';$latest['verifiedAt']=gmdate(DATE_ATOM);$latest['revision']++;unset($latest['challenge'],$latest['challengeExpires']);foreach($s['projects'] as &$x)if($x['id']===$latest['id'])$x=$latest;audit($s,'project.verify',$p['id']);return $latest;});

@@ -51,7 +51,7 @@ def main():
     metadata.mkdir(parents=True)
     (metadata / "release.json").write_text(payload)
     (metadata / "owner-activation.json").write_text(json.dumps({"schema":"WEBPULSE-OWNER-ACTIVATION/1","enabled":False})+"\n")
-    for required in ["public/index.html","public/projects/index.html","public/projects/detail/index.html","public/network/index.html","public/intelligence/index.html","public/evidence/index.html","public/diagnostics/index.html","public/business/index.html","public/login/index.html","public/api/index.php","public/.htaccess","private/app/backend/src/Api.php","private/app/backend/bin/review-tick.php","private/app/backend/bin/issue-login-link.php"]:
+    for required in ["public/index.html","public/projects/index.html","public/projects/detail/index.html","public/network/index.html","public/intelligence/index.html","public/evidence/index.html","public/diagnostics/index.html","public/business/index.html","public/synthetic/index.html","public/login/index.html","public/api/index.php","public/.htaccess","private/app/backend/src/Api.php","private/app/backend/bin/review-tick.php","private/app/backend/bin/issue-login-link.php","private/app/backend/bin/synthetic-tick.php"]:
         if not (OUT / required).is_file():
             raise RuntimeError(f"Missing release file: {required}")
     if "/webpulse/_next/" not in (OUT / "public/index.html").read_text():

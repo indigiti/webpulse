@@ -7,6 +7,7 @@ import {Card,Button} from './ui';
 import {api,ApiError} from '../lib/api';
 import {goToLogin} from '../lib/session-navigation';
 import SiteDiagnostics from './site-diagnostics';
+import SyntheticTesting from './synthetic-testing';
 import BusinessReports from './business-reports';
 import EvidenceCenter from './evidence-center';
 import IntelligenceHub from './intelligence-hub';
@@ -15,7 +16,7 @@ import {AggregateReport,MonitoringReport} from './measurement-report';
 import CampaignEditor,{type Plan,blank,hydrate} from './campaign-editor';
 import {normalizeEntryPaths,normalizeSourceUrls} from '../lib/campaign.mjs';
 import {demoProjects,demoEvents,summarize,sampleDate,type Project} from '../lib/demo.mjs';
-const nav=[['overview','Overview',LayoutDashboard],['intelligence','Intelligence 360',BrainCircuit],['evidence','Evidence & Briefings',ChartNoAxesCombined],['diagnostics','Site Diagnostics',ShieldCheck],['business','Business Intelligence',ChartNoAxesCombined],['projects','Projects',Globe],['campaigns','Campaigns',Megaphone],['analytics','Analytics',ChartNoAxesCombined],['scheduler','Scheduler',CalendarClock],['network','Network Intelligence',Activity],['workers','Workers',Cpu],['insights','AI Insights',BrainCircuit],['logs','Live Logs',Terminal],['keys','API Keys',KeyRound],['health','System Health',ShieldCheck],['backup','Backup & Restore',Database],['settings','Settings',Settings]] as const;
+const nav=[['overview','Overview',LayoutDashboard],['intelligence','Intelligence 360',BrainCircuit],['evidence','Evidence & Briefings',ChartNoAxesCombined],['diagnostics','Site Diagnostics',ShieldCheck],['business','Business Intelligence',ChartNoAxesCombined],['projects','Projects',Globe],['campaigns','Campaigns',Megaphone],['synthetic','Synthetic Testing',Activity],['analytics','Analytics',ChartNoAxesCombined],['scheduler','Scheduler',CalendarClock],['network','Network Intelligence',Activity],['workers','Workers',Cpu],['insights','AI Insights',BrainCircuit],['logs','Live Logs',Terminal],['keys','API Keys',KeyRound],['health','System Health',ShieldCheck],['backup','Backup & Restore',Database],['settings','Settings',Settings]] as const;
 type Mode='DEMO'|'LIVE'|'TEST';
 const route=(id:string)=>id==='overview'?'/':'/'+id+'/';
 function Section({title,children}:{title:string;children:ReactNode}){return <Card><h2>{title}</h2>{children}</Card>}
@@ -48,6 +49,7 @@ export default function Workspace({section}:{section:string}){
  {!initialized||(!isDemo&&authState==='checking')?<Section title="Checking workspace session"><p role="status">Connecting to WebPulse…</p></Section>:!isDemo&&authState==='unavailable'?<Section title="Backend unavailable"><p className="muted">The server is not ready. Your session has not been classified as signed out.</p><div className="auth-actions"><Button onClick={()=>switchMode(mode)}>Retry connection</Button><Button variant="outline" onClick={probe}>Check backend readiness</Button><Button variant="outline" onClick={()=>switchMode('DEMO')}>Open demo workspace</Button></div>{health&&<pre>{JSON.stringify(health,null,2)}</pre>}</Section>:<>
 
  {section==='overview'&&<Card className="overview-intro"><div><p className="eyebrow">WEBPULSE 360</p><h2>Your website intelligence, in focus.</h2><p className="muted">Track evidence, discover issues and improve your website.</p></div><Link href="/intelligence/" className="button primary">Intelligence Center <ArrowUpRight size={16}/></Link></Card>}
+ {section==='synthetic'&&<SyntheticTesting key={mode+'-'+user} mode={mode} role={role} projects={projects}/>}
  {section==='diagnostics'&&<SiteDiagnostics key={mode+'-'+user} mode={mode} role={role} projects={projects}/>}
  {section==='business'&&<BusinessReports key={mode+'-'+user} mode={mode} role={role} projects={projects}/>}
  {section==='evidence'&&<EvidenceCenter key={mode+'-'+user} mode={mode} role={role} projects={projects}/>}

@@ -3,6 +3,8 @@ declare(strict_types=1);
 require_once __DIR__.'/Store.php';
 require_once __DIR__.'/Planning.php';
 require_once __DIR__.'/Backup.php';
+require_once __DIR__.'/Access.php';
+require_once __DIR__.'/Measurements.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
 function body():array{
@@ -19,7 +21,7 @@ function intField(array $b,string $key,int $min,int $max):int{
 }
 function entity(array $v):array{return array_merge($v,['id'=>uuid(),'tenantId'=>'pilot-owner','schemaVersion'=>1,'revision'=>1,'createdAt'=>gmdate(DATE_ATOM),'updatedAt'=>gmdate(DATE_ATOM)]);}
 function owned(array $list,string $id):array{foreach($list as $v)if(($v['id']??null)===$id&&($v['tenantId']??null)==='pilot-owner')return $v;throw new HttpError(404,'Record not found');}
-function audit(array &$s,string $action,string $id):void{$s['logs'][]=['id'=>uuid(),'actor'=>'pilot-owner','action'=>$action,'target'=>$id,'at'=>gmdate(DATE_ATOM)];$s['logs']=array_slice($s['logs'],-500);}
+function audit(array &$s,string $action,string $id):void{$s['logs'][]=['id'=>uuid(),'actor'=>$_SESSION['account']??'local-operator','action'=>$action,'target'=>$id,'at'=>gmdate(DATE_ATOM)];$s['logs']=array_slice($s['logs'],-500);}
 function optionField(array $b,string $key,array $allowed,string $default):string{
     $v=$b[$key]??$default;if(!is_string($v)||!in_array($v,$allowed,true))bad('Invalid '.$key);return $v;
 }
@@ -52,16 +54,21 @@ function planData(array $b):array{
 function dispatch(Store $store,string $method,string $path):array{
     if($method==='GET'&&$path==='health')return ['php'=>'reachable','storage'=>'configured','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];
     if($method==='POST'&&$path==='auth/login'){
-        $b=body();$hash=getenv('WEBPULSE_OWNER_PASSWORD_HASH');if(!$hash)throw new HttpError(503,'Owner authentication is not configured');
-        $ok=$store->transact(function(&$s)use($b,$hash){$now=time();$s['loginAttempts']=array_values(array_filter($s['loginAttempts'],fn($t)=>is_int($t)&&$t>$now-300));if(count($s['loginAttempts'])>=10)return 'limited';$s['loginAttempts'][]=$now;$pass=$b['password']??null;return is_string($pass)&&strlen($pass)<=1024&&password_verify($pass,$hash)?'ok':'invalid';});
+        $b=body();$all=accounts();if(!$all)throw new HttpError(503,'Authentication is not configured');
+        $name=$b['username']??'owner';$account=is_string($name)?($all[$name]??null):null;
+        $ok=$store->transact(function(&$s)use($b,$account){$now=time();$s['loginAttempts']=array_values(array_filter($s['loginAttempts'],fn($t)=>is_int($t)&&$t>$now-300));if(count($s['loginAttempts'])>=10)return 'limited';$s['loginAttempts'][]=$now;$pass=$b['password']??null;return $account&&is_string($pass)&&strlen($pass)<=1024&&password_verify($pass,$account['hash'])?'ok':'invalid';});
         if($ok==='limited')throw new HttpError(429,'Try again later');if($ok!=='ok')throw new HttpError(401,'Invalid credentials');
-        session_regenerate_id(true);$_SESSION=['owner'=>true,'csrf'=>bin2hex(random_bytes(32)),'expires'=>time()+1800];return ['name'=>'Owner','csrf'=>$_SESSION['csrf']];
+        session_regenerate_id(true);$_SESSION=accountSession($name,$account);return ['name'=>$name,'role'=>$account['role'],'csrf'=>$_SESSION['csrf']];
     }
-    if(empty($_SESSION['owner'])||($_SESSION['expires']??0)<time())throw new HttpError(401,'Sign in required');
+    $actor=authenticatedAccount($_SESSION??[],accounts(),time());
     $_SESSION['expires']=time()+1800;
     if($method!=='GET'&&!hash_equals($_SESSION['csrf'],$_SERVER['HTTP_X_CSRF_TOKEN']??''))throw new HttpError(403,'Invalid CSRF token');
-    if($path==='auth/me'&&$method==='GET')return ['name'=>'Owner','csrf'=>$_SESSION['csrf']];
+    authorizeRoute($actor['role'],$method,$path);
+    if($path==='auth/me'&&$method==='GET')return $actor+['csrf'=>$_SESSION['csrf']];
     if($path==='auth/logout'&&$method==='POST'){$_SESSION=[];session_destroy();return ['signedOut'=>true];}
+    if($method==='GET'&&$path==='analytics')return $store->transact(fn($s)=>measurementRows($s),false);
+    if($method==='GET'&&$path==='monitoring')return $store->transact(fn($s)=>monitoringRows($s),false);
+    if($method==='GET'&&$path==='insights')return privateAnalysis($store->transact(fn($s)=>analysisInput($s),false));
     if($method==='GET'&&in_array($path,['workers','jobs','api-keys','events'],true))return [];
     if($method==='GET'&&in_array($path,['projects','campaigns','logs'],true))return $store->transact(fn($s)=>$path==='logs'?$s[$path]:array_values(array_filter($s[$path],fn($v)=>($v['tenantId']??null)==='pilot-owner')),false);
     if($method==='GET'&&$path==='backups')return $store->transact(fn($s)=>backupList(),false);

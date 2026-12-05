@@ -47,3 +47,6 @@ Following operator registration in DigiOps, main-branch validation promotes the 
 
 ## IP-family checkbox UI
 The IP-family reporting preference uses two visible accessible checkbox cards and a Select both action. Both are selected by default; at least one is required. The saved enum remains all/ipv4/ipv6, so existing configurations and server validation remain compatible. Added browser regression coverage for toggles, minimum selection, persistence and selecting both. No IP generation, address rotation, or additional measurement collection is enabled; this remains a reporting preference.
+
+## Network Intelligence
+New /network/ route and project link. Includes IPv4/IPv6, region and time filters, weighted timing and check-success comparisons, history, DNS/TLS/HTTP aggregate status, ISP/ASN grouping, observed failure flags, CSV export and owner-only authorized external probe metadata registry. Import supports optional validated metrics and optional registry linkage; old records remain compatible and missing metrics stay unknown. DEMO is isolated; server network reports are TEST only. Registry is not worker execution; no external notification delivery, automated monitoring, raw visitor IPs, or independently verified uptime SLA. Tests added for validation, role gates, weighted summaries, CSV and UI mode separation.

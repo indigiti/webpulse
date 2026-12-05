@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {networkSummary,groupNetwork,csvCell,networkCsv} from '../lib/network.mjs';
+const rows=[{completedChecks:10,failedChecks:1,ipFamily:'ipv4',metrics:{latency:{samples:2,totalMs:100},dnsFailures:0}},{completedChecks:20,failedChecks:0,ipFamily:'ipv6',metrics:{latency:{samples:10,totalMs:1000}}}];
+test('weighted metrics and missing data',()=>{const v=networkSummary(rows);assert.equal(v.checks,30);assert.equal(v.failed,1);assert.equal(v.latency.value,1100/12);assert.equal(v.dns.value,null);assert.equal(v.dnsFailures,0);assert.equal(networkSummary([]).successRate,null);assert.equal(groupNetwork(rows,r=>r.ipFamily).length,2)});
+test('CSV formula protection and export',()=>{assert.equal(csvCell('=1+2'),"\"'=1+2\"");assert.equal(csvCell(' a"b'),'\" a\"\"b\"');assert.ok(networkCsv(rows).includes('latencySamples'));});

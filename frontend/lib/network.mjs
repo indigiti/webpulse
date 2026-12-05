@@ -1,0 +1,11 @@
+export function networkSummary(rows){
+ const checks=rows.reduce((n,r)=>n+r.completedChecks,0),failed=rows.reduce((n,r)=>n+r.failedChecks,0);
+ const metric=key=>{let samples=0,total=0;for(const r of rows){const v=r.metrics?.[key];if(v&&Number.isFinite(v.totalMs)&&Number.isInteger(v.samples)&&v.samples>0){samples+=v.samples;total+=v.totalMs}}return {value:samples?total/samples:null,samples}};
+ const tls=rows.filter(r=>Number.isInteger(r.metrics?.tlsDaysRemaining)).map(r=>r.metrics.tlsDaysRemaining);
+ const dns=rows.filter(r=>Number.isInteger(r.metrics?.dnsFailures));
+ const statuses={};for(const r of rows)for(const [k,v] of Object.entries(r.metrics?.httpStatuses||{}))statuses[k]=(statuses[k]||0)+v;
+ return {checks,failed,successRate:checks?100*(checks-failed)/checks:null,latency:metric('latency'),dns:metric('dns'),ttfb:metric('ttfb'),response:metric('response'),tlsMinimum:tls.length?Math.min(...tls):null,dnsFailures:dns.length?dns.reduce((n,r)=>n+r.metrics.dnsFailures,0):null,statuses};
+}
+export function groupNetwork(rows,key){const map=new Map();for(const r of rows){const k=key(r);if(!map.has(k))map.set(k,[]);map.get(k).push(r)}return [...map].map(([name,items])=>({name,...networkSummary(items)})).sort((a,b)=>a.name.localeCompare(b.name))}
+export function csvCell(value){let s=String(value??'');if(/^[\s]*[=+\-@]/.test(s)||/^[\t\r\n]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}
+export function networkCsv(rows){const columns=['date','projectId','region','probeName','ipFamily','completedChecks','failedChecks','latencySamples','latencyTotalMs','dnsSamples','dnsTotalMs','ttfbSamples','ttfbTotalMs','responseSamples','responseTotalMs','dnsFailures','tlsDaysRemaining','httpStatuses','asn','isp','provenance'];return [columns.join(','),...rows.map(r=>[r.date,r.projectId,r.region,r.probeName,r.ipFamily,r.completedChecks,r.failedChecks,r.metrics?.latency?.samples,r.metrics?.latency?.totalMs,r.metrics?.dns?.samples,r.metrics?.dns?.totalMs,r.metrics?.ttfb?.samples,r.metrics?.ttfb?.totalMs,r.metrics?.response?.samples,r.metrics?.response?.totalMs,r.metrics?.dnsFailures,r.metrics?.tlsDaysRemaining,r.metrics?.httpStatuses?JSON.stringify(r.metrics.httpStatuses):'',r.metrics?.asn,r.metrics?.isp,r.provenance].map(csvCell).join(','))].join('\r\n')}

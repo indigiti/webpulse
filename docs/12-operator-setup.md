@@ -16,3 +16,6 @@ For the exact private_html/webpulse/app/backend/src layout, WebPulse defaults to
     printf '%s\n' "$WP_PASSWORD" | php private_html/webpulse/app/backend/bin/setup-owner.php
     unset WP_PASSWORD
 No default credentials, no public setup route, and no overwriting an existing owner. Credential files remain outside the executable release and snapshot data. The PHP process must be able to read the file as its owner. Health reports whether authentication is configured; it does not expose the hash. For other hosts, configure WEBPULSE_APP_ORIGIN and WEBPULSE_STORAGE explicitly. 
+
+## Extended monitoring exports
+Optional fields on existing monitoring records: latency, dns, ttfb, response (each object has samples and totalMs, integer aggregate totals from authorized checks, at most 120000 ms per sample); dnsFailures, tlsDaysRemaining, httpStatuses (1xx–5xx group counts), asn, isp. Missing fields remain unknown. An owner can register external probe metadata in TEST mode for a currently verified project. Optional probeId must match project, name, region and IP family; registry is not source authentication or worker deployment. Existing private CLI/signed-inbox ingestion remains the only write path for measurements. No public collector or new outbound execution is introduced.

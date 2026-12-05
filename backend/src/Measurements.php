@@ -40,7 +40,9 @@ function registerMonitoringRecord(array &$s,array $input,int $now):array{
     $family=optionField($input,'ipFamily',['ipv4','ipv6'],'ipv4');
     foreach($s['monitoring'] as $r)if($r['projectId']===$p['id']&&$r['probeName']===$probe&&$r['date']===$day&&$r['ipFamily']===$family)throw new HttpError(409,'Duplicate probe-day');
     if(count($s['monitoring'])>=500)throw new HttpError(409,'Monitoring capacity reached');
-    $r=entity(['projectId'=>$p['id'],'mode'=>'TEST','date'=>$day,'region'=>$region,'probeName'=>$probe,'ipFamily'=>$family,'completedChecks'=>$checks,'failedChecks'=>$fail,'provenance'=>'operator-attested monitoring export']);
+    $extra=networkExtras($input,$checks);
+    $probeId=monitoringProbeReference($s,$input,$p,$probe,$region,$family);
+    $r=entity(['projectId'=>$p['id'],'mode'=>'TEST','date'=>$day,'region'=>$region,'probeName'=>$probe,'ipFamily'=>$family,'completedChecks'=>$checks,'failedChecks'=>$fail,'provenance'=>'operator-attested monitoring export','probeId'=>$probeId,'metrics'=>$extra]);
     $s['monitoring'][]=$r;audit($s,'monitoring.import',$r['id']);return $r;
 }
 function monitoringRows(array $s):array{return array_values(array_filter($s['monitoring'],fn($r)=>($r['tenantId']??'')==='pilot-owner'&&($r['mode']??'')==='TEST'));}

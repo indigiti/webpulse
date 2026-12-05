@@ -52,31 +52,34 @@ function signInOptions(int $now):array{
     return ['ownerConfigured'=>$configured,'ownerSetup'=>$setup,'emailAvailable'=>$email];
 }
 function createInitialOwner(Store $store,array $b,int $now):array{
-    if(($b['username']??null)!=='owner')bad('Initial administrator username must be owner');
+    $username=$b['username']??null;
+    if(!is_string($username)||!preg_match('/^[a-z][a-z0-9_.-]{2,39}$/D',$username))bad('Choose a username of 3–40 lowercase letters, numbers, dots, underscores or hyphens, starting with a letter');
     $password=$b['password']??null;$confirm=$b['confirmation']??null;
     if(!is_string($password)||strlen($password)<16||strlen($password)>72||str_contains($password,"\0")||preg_match('/[\r\n]/',$password))bad('Use a password of 16–72 bytes without line breaks');
     if(!is_string($confirm)||!hash_equals($password,$confirm))bad('Passwords do not match');
     $key=$b['activationKey']??null;
-    $result=$store->transact(function(&$s)use($password,$key,$now){
+    $result=$store->transact(function(&$s)use($password,$key,$now,$username){
         if(ownerExists())return ['status'=>'configured'];
         $expected=ownerSetupDigest($now);if($expected===null)return ['status'=>'disabled'];
         $s['loginAttempts']=array_values(array_filter($s['loginAttempts'],fn($t)=>is_int($t)&&$t>$now-300));
         if(count($s['loginAttempts'])>=10)return ['status'=>'limited'];
         $s['loginAttempts'][]=$now;
         if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key)||!hash_equals($expected,hash('sha256',$key)))return ['status'=>'invalid'];
+        if(isset(accounts()[$username]))return ['status'=>'username_taken'];
         $root=realpath(runtimeStorage());if($root===false)throw new RuntimeFault('OWNER_SETUP_CONFIG','Private storage unavailable');
         $target=$root.'/owner.hash';
         if(is_link($target)||file_exists($target))return ['status'=>'configured'];
-        $hash=password_hash($password,PASSWORD_DEFAULT);
+        $hash=password_hash($password,PASSWORD_DEFAULT);$payload=ownerCredentialPayload($username,$hash);
         $tmp=tempnam($root,'credential-');if($tmp===false)throw new RuntimeFault('OWNER_SETUP_CONFIG','Private credential storage unavailable');
         try{
-            if(!chmod($tmp,0600)||file_put_contents($tmp,$hash."\n")!==strlen($hash)+1||!rename($tmp,$target))throw new RuntimeFault('OWNER_SETUP_CONFIG','Credential write failed');
+            if(!chmod($tmp,0600)||file_put_contents($tmp,$payload)!==strlen($payload)||!rename($tmp,$target))throw new RuntimeFault('OWNER_SETUP_CONFIG','Credential write failed');
         }finally{if(is_file($tmp))unlink($tmp);}
         // Owner existence is the permanent replay guard even if deleting the setup key fails.
         @unlink($root.'/owner-setup.key');
         audit($s,'owner.initial_setup','owner');
-        return ['status'=>'ok','account'=>['hash'=>$hash,'role'=>'owner']];
+        return ['status'=>'ok','account'=>['hash'=>$hash,'role'=>'owner','username'=>$username]];
     });
+    if($result['status']==='username_taken')throw new HttpError(422,'That username is already assigned. Choose another.');
     if($result['status']==='configured')throw new HttpError(409,'Owner already configured. Sign in or use authorized account recovery.');
     if($result['status']==='disabled')throw new HttpError(403,'Initial setup is not activated. Contact the hosting administrator.');
     if($result['status']==='limited')throw new HttpError(429,'Too many attempts. Try again later.');

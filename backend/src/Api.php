@@ -67,20 +67,20 @@ function dispatch(Store $store,string $method,string $path):array{
     if($method==='POST'&&$path==='auth/setup-owner'){
         $account=createInitialOwner($store,body(),time());
         if(!session_regenerate_id(true))throw new RuntimeFault('SESSION_ROTATION','Owner created; sign in with your new password.');
-        $_SESSION=accountSession('owner',$account);return ['name'=>'owner','role'=>'owner','csrf'=>$_SESSION['csrf']];
+        $_SESSION=accountSession('owner',$account);return ['name'=>accountDisplayName('owner',$account),'role'=>'owner','csrf'=>$_SESSION['csrf']];
     }
     if($method==='POST'&&$path==='auth/request-link')return requestEmailLink($store,time());
     if($method==='POST'&&$path==='auth/link'){
         $b=body();$account=consumeOwnerLink($b['token']??null,time());
         if(!session_regenerate_id(true))throw new RuntimeFault('SESSION_ROTATION','Secure session could not be established.');
-        $_SESSION=accountSession('owner',$account);return ['name'=>'owner','role'=>'owner','csrf'=>$_SESSION['csrf']];
+        $_SESSION=accountSession('owner',$account);return ['name'=>accountDisplayName('owner',$account),'role'=>'owner','csrf'=>$_SESSION['csrf']];
     }
     if($method==='POST'&&$path==='auth/login'){
         $b=body();$all=accounts();if(!$all)throw new HttpError(503,'Authentication is not configured');
-        $name=$b['username']??'owner';$account=is_string($name)?($all[$name]??null):null;
+        $name=loginAccountName($b['username']??'owner',$all);$account=$name!==null?($all[$name]??null):null;
         $ok=$store->transact(function(&$s)use($b,$account){$now=time();$s['loginAttempts']=array_values(array_filter($s['loginAttempts'],fn($t)=>is_int($t)&&$t>$now-300));if(count($s['loginAttempts'])>=10)return 'limited';$s['loginAttempts'][]=$now;$pass=$b['password']??null;return $account&&is_string($pass)&&strlen($pass)<=1024&&password_verify($pass,$account['hash'])?'ok':'invalid';});
         if($ok==='limited')throw new HttpError(429,'Try again later');if($ok!=='ok')throw new HttpError(401,'Invalid credentials');
-        if(!session_regenerate_id(true))throw new RuntimeFault('SESSION_ROTATION','Secure session could not be established.');$_SESSION=accountSession($name,$account);return ['name'=>$name,'role'=>$account['role'],'csrf'=>$_SESSION['csrf']];
+        if(!session_regenerate_id(true))throw new RuntimeFault('SESSION_ROTATION','Secure session could not be established.');$_SESSION=accountSession($name,$account);return ['name'=>accountDisplayName($name,$account),'role'=>$account['role'],'csrf'=>$_SESSION['csrf']];
     }
     $actor=authenticatedAccount($_SESSION??[],accounts(),time());
     $_SESSION['expires']=time()+1800;

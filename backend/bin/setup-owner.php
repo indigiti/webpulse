@@ -17,12 +17,14 @@ try{
     unset($password);
     $store->transact(function(&$s)use($root,$hash,$rotate){
         $target=$root.'/owner.hash';
-        if($rotate){if(privateOwnerHash()===null)throw new RuntimeException('No existing owner credential; run initial setup');}
+        $username='owner';
+        if($rotate){$existing=privateOwnerCredential();if($existing===null)throw new RuntimeException('No existing owner credential; run initial setup');$username=$existing['username'];}
         elseif(is_link($target)||file_exists($target))throw new RuntimeException('Owner already provisioned; existing credentials are preserved');
+        $payload=ownerCredentialPayload($username,$hash);
         $tmp=tempnam($root,'credential-');
         if($tmp===false)throw new RuntimeException('Credential storage unavailable');
         try{
-            if(!chmod($tmp,0600)||file_put_contents($tmp,$hash."\n")!==strlen($hash)+1||!rename($tmp,$target))throw new RuntimeException('Credential write failed');
+            if(!chmod($tmp,0600)||file_put_contents($tmp,$payload)!==strlen($payload)||!rename($tmp,$target))throw new RuntimeException('Credential write failed');
         }finally{if(is_file($tmp))unlink($tmp);}
     },false);
     echo ($rotate?"Owner credential rotated; existing sessions invalidated on next authenticated request.":"Owner configured. No password or hash printed.").PHP_EOL;

@@ -31,15 +31,26 @@ function configuredOrigin():string {
     if($canonical!==$origin)throw new HttpError(503,'Application origin must be a canonical HTTPS origin');
     return $canonical;
 }
-function privateOwnerHash():?string{
+function privateOwnerCredential():?array{
     $storage=runtimeStorage();
     if(!$storage)return null;
     $path=$storage.'/owner.hash';
     if(!file_exists($path)&&!is_link($path))return null;
     if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>1024||(fileperms($path)&0077)!==0)throw new RuntimeFault('OWNER_CREDENTIAL_INVALID','Owner credential file is unreadable or has unsafe permissions. Contact the hosting administrator.');
-    $hash=trim((string)file_get_contents($path));
+    $raw=trim((string)file_get_contents($path));
+    $username='owner';$hash=$raw;
+    // Legacy CLI hash files remain valid; new custom usernames are stored atomically with the hash.
+    if(str_starts_with($raw,'{')){
+        $credential=json_decode($raw,true,8,JSON_THROW_ON_ERROR);
+        if(!is_array($credential)||($credential['version']??null)!==1||!is_string($credential['username']??null)||!preg_match('/^[a-z][a-z0-9_.-]{2,39}$/D',$credential['username'])||!is_string($credential['hash']??null))throw new RuntimeFault('OWNER_CREDENTIAL_INVALID','Owner credential configuration is invalid.');
+        $username=$credential['username'];$hash=$credential['hash'];
+    }
     if(password_get_info($hash)['algo']===null)throw new RuntimeFault('OWNER_CREDENTIAL_INVALID','Owner credential configuration is invalid. Contact the hosting administrator.');
-    return $hash;
+    return ['username'=>$username,'hash'=>$hash];
+}
+function privateOwnerHash():?string{return privateOwnerCredential()['hash']??null;}
+function ownerCredentialPayload(string $username,string $hash):string{
+    return ($username==='owner'?$hash:json_encode(['version'=>1,'username'=>$username,'hash'=>$hash],JSON_THROW_ON_ERROR))."\n";
 }
 
 /** Sessions stay in a nonpublic per-application directory, outside releases. */

@@ -50,7 +50,7 @@ function syntheticClaim(array &$s,int $now,?string $requested=null):?array{
         if($requested!==null&&$requested!==$r['id'])continue;
         if($r['nextAt']>$now||($origins[$r['origin']]??0)>$now-900)continue;
         syntheticPath($r['path']);
-        $run=entity(['planId'=>$r['id'],'projectId'=>$r['projectId'],'origin'=>$r['origin'],'path'=>$r['path'],'mode'=>'TEST','claimedAt'=>$now,'observedAt'=>null,'state'=>'pending','statusCode'=>null,'durationMs'=>null,'bytes'=>null,'outcome'=>null]);
+        $run=entity(['planId'=>$r['id'],'projectId'=>$r['projectId'],'origin'=>$r['origin'],'path'=>$r['path'],'mode'=>'TEST','claimedAt'=>$now,'observedAt'=>null,'state'=>'pending','statusCode'=>null,'durationMs'=>null,'bytes'=>null,'outcome'=>null,'reason'=>null]);
         $s['syntheticRuns'][]=$run;$s['syntheticRuns']=array_slice($s['syntheticRuns'],-500);
         replaceOwned($s['syntheticPlans'],revise($r,['lastClaimAt'=>$now,'nextAt'=>$now+$r['intervalMinutes']*60]));
         audit($s,'synthetic.claim',$run['id']);return $run;
@@ -60,15 +60,16 @@ function syntheticClaim(array &$s,int $now,?string $requested=null):?array{
 function syntheticHttp(string $origin,string $path):array{
     if(!syntheticEnabled()||canonicalOrigin($origin)!==$origin)throw new RuntimeException('Synthetic HTTP worker is unavailable');
     $path=syntheticPath($path);$host=parse_url($origin,PHP_URL_HOST);$ips=gethostbynamel($host);
-    if(!$ips||count($ips)>32)throw new RuntimeException('No bounded DNS answer');
-    foreach($ips as $ip)if(!uptimePublicIPv4($ip))throw new RuntimeException('Non-global address rejected');
+    if(!$ips||count($ips)>32)throw new RuntimeFault('TEST_DNS_UNAVAILABLE','No usable public IPv4 DNS answer');
+    foreach($ips as $ip)if(!uptimePublicIPv4($ip))throw new RuntimeFault('TEST_DNS_UNSAFE','DNS returned a non-public address; request blocked');
     $bytes=0;$limited=false;$c=curl_init($origin.$path);
-    if($c===false)throw new RuntimeException('HTTP initialization failed');
+    if($c===false)throw new RuntimeFault('TEST_HTTP_INIT','HTTP initialization failed');
     try{
         curl_setopt_array($c,[CURLOPT_HTTPGET=>true,CURLOPT_RETURNTRANSFER=>false,CURLOPT_CONNECTTIMEOUT=>4,CURLOPT_TIMEOUT=>8,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_PROXY=>'',CURLOPT_PROTOCOLS=>CURLPROTO_HTTPS,CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2,CURLOPT_IPRESOLVE=>CURL_IPRESOLVE_V4,CURLOPT_RESOLVE=>[$host.':443:'.$ips[0]],CURLOPT_USERAGENT=>'WebPulse-Synthetic-Test/1.0',CURLOPT_HTTPHEADER=>['X-WebPulse-Synthetic: 1','Accept: text/html, text/plain;q=0.9','Cache-Control: no-cache'],CURLOPT_FRESH_CONNECT=>true,CURLOPT_FORBID_REUSE=>true,CURLOPT_WRITEFUNCTION=>function($ch,string $chunk)use(&$bytes,&$limited){$n=strlen($chunk);if($bytes+$n>262144){$limited=true;return 0;}$bytes+=$n;return $n;}]);
-        $ok=curl_exec($c);$status=curl_getinfo($c,CURLINFO_RESPONSE_CODE);$ms=(int)round(1000*curl_getinfo($c,CURLINFO_TOTAL_TIME));
+        $ok=curl_exec($c);$errno=curl_errno($c);$status=curl_getinfo($c,CURLINFO_RESPONSE_CODE);$ms=(int)round(1000*curl_getinfo($c,CURLINFO_TOTAL_TIME));
     }finally{curl_close($c);}
-    return ['statusCode'=>$status>=100&&$status<=599?$status:null,'durationMs'=>$ms,'bytes'=>$bytes,'outcome'=>$limited?'body-limit':($ok===false?'transport-error':($status>=200&&$status<300?'http-success':($status>=300&&$status<400?'redirect-not-followed':'http-error')))];
+    $reason=$limited?'Response exceeded the permitted body size':($ok===false?match($errno){6=>'DNS resolution failed',7=>'Connection failed',28=>'Request timed out',35,51,60=>'TLS verification or negotiation failed',default=>'HTTP transport error (code '.$errno.')'}:($status>=300&&$status<400?'Redirect was not followed':($status>=400?'Target returned HTTP '.$status:null)));
+    return ['reason'=>$reason,'statusCode'=>$status>=100&&$status<=599?$status:null,'durationMs'=>$ms,'bytes'=>$bytes,'outcome'=>$limited?'body-limit':($ok===false?'transport-error':($status>=200&&$status<300?'http-success':($status>=300&&$status<400?'redirect-not-followed':'http-error')))];
 }
 function syntheticFinish(array &$s,string $id,array $result,int $now):array{
     $r=owned($s['syntheticRuns'],$id);if($r['state']!=='pending')throw new HttpError(409,'Result already recorded');
@@ -88,8 +89,8 @@ function syntheticTick(Store $store,?string $id=null):?array{
         $p=owned($s['syntheticPlans'],$run['planId']);$project=owned($s['projects'],$run['projectId']);
         return $p['state']==='active'&&$p['expiresAt']>time()&&verifiedProject($project,time())&&$project['canonicalOrigin']===$run['origin'];
     },false);
-    $result=['statusCode'=>null,'durationMs'=>null,'bytes'=>null,'outcome'=>'not-executed'];
-    if($allowed){try{$result=syntheticHttp($run['origin'],$run['path']);}catch(Throwable){/* fail closed; never fabricate a result */}}
+    $result=['statusCode'=>null,'durationMs'=>null,'bytes'=>null,'outcome'=>'not-executed','reason'=>'Plan paused, expired or verification changed before execution'];
+    if($allowed){try{$result=syntheticHttp($run['origin'],$run['path']);}catch(RuntimeFault $e){$result['reason']=$e->getMessage();}catch(Throwable){$result['reason']='HTTP worker failed before a result was available';}}
     return $store->transact(fn(&$s)=>syntheticFinish($s,$run['id'],$result,time()));
 }
 function syntheticDashboard(array $s):array{

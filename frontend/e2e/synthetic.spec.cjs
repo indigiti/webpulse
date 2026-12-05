@@ -1,5 +1,5 @@
 const {test,expect}=require('@playwright/test');
-test('owner creates and runs a bounded test plan with separate measured results',async({page})=>{
+test('owner creates a bounded test plan and automatically runs its first due check',async({page})=>{
  const id='11111111-1111-4111-8111-111111111111',planId='22222222-2222-4222-8222-222222222222';
  const project={id,title:'Verified fixture',canonicalOrigin:'https://example.org',verificationStatus:'verified',environment:'staging',revision:1};
  const plans=[],runs=[];let createCount=0,runCount=0;
@@ -25,8 +25,7 @@ test('owner creates and runs a bounded test plan with separate measured results'
  await page.getByLabel('Verified website',{exact:true}).selectOption(id);
  await page.getByLabel('Public content path',{exact:true}).fill('/about/');
  await page.getByRole('checkbox',{name:'I authorize low-rate HTTP testing of this read-only public page.'}).check();
- await page.getByRole('button',{name:'Create test plan',exact:true}).click();
- await page.getByRole('button',{name:'Run due check',exact:true}).click();
+ await page.getByRole('button',{name:'Create plan and run first check',exact:true}).click();
  await expect(page.getByRole('cell',{name:'http-success',exact:true})).toBeVisible();
  expect(createCount).toBe(1);expect(runCount).toBe(1);
 });

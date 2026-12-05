@@ -96,7 +96,7 @@ function dispatch(Store $store,string $method,string $path):array{
         // Release the session lock so pause requests are not blocked by network I/O.
         session_write_close();
         $run=syntheticTick($store,$m[1]);
-        return ['run'=>$run,'message'=>$run?'Test finished':'No due authorized test; interval or global limit applies'];
+        return ['run'=>$run,'message'=>$run?('Test result: '.$run['outcome']):'No due authorized test; interval, verification or global limit applies'];
     }
     if($method==='GET'&&$path==='business-reports')return $store->transact(fn($s)=>businessRows($s),false);
     if($method==='POST'&&$path==='business-reports'){$b=body();return $store->transact(fn(&$s)=>saveBusinessReport($s,$b,time()));}

@@ -53,3 +53,6 @@ New /network/ route and project link. Includes IPv4/IPv6, region and time filter
 
 ## Runtime error diagnostics
 Separated storage, session, configuration and code-load failures using safe error categories and reference IDs. Private session initialization now uses the application's nonpublic storage and checks session setup/rotation success. Added package smoke regressions for invalid storage and session creation. Hosting permissions and the precise current deployed failure are still unverified; no credentials or existing state are reset.
+
+## Central sign-in route
+LIVE and TEST use a single /login/ route; workspace pages check the existing server session, show a loading state while checking, and redirect only on a confirmed HTTP 401. Backend 503 failures show a readiness/retry screen, not a password form. A successful login returns to the requested internal route; return paths are allowlisted. Protected API 401 responses trigger reauthentication, and logout clears the server session and client CSRF token. Demo stays explicit and separate. Added browser regressions for login, navigation, session expiry and backend failure. Hosted cookie/session behavior still needs live verification.

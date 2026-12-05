@@ -1,0 +1,16 @@
+'use client';
+import {useEffect,useState,type FormEvent} from 'react';
+import {Activity,ShieldCheck} from 'lucide-react';
+import {api,ApiError,base} from '../lib/api';
+import {safeReturn} from '../lib/session-navigation';
+import {Button,Card} from './ui';
+const describe=(e:unknown)=>e instanceof ApiError?e.message+(e.requestId?' (Reference: '+e.requestId+')':''):e instanceof Error?e.message:'Backend unavailable.';
+export default function SignIn(){
+ const [username,setUsername]=useState('owner'),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[state,setState]=useState<'checking'|'ready'|'unavailable'>('checking'),[error,setError]=useState(''),[health,setHealth]=useState<Record<string,unknown>|null>(null);
+ function destination(){return base+safeReturn(new URLSearchParams(location.search).get('return'))}
+ async function check(){setState('checking');setError('');setHealth(null);try{await api('auth/me');location.replace(destination());}catch(e){if(e instanceof ApiError&&e.status===401){setState('ready');}else{setState('unavailable');setError(describe(e));}}}
+ useEffect(()=>{document.documentElement.dataset.theme=localStorage.getItem('wp-theme')||'dark';void check()},[]);
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await api('auth/login','POST',{username,password});setPassword('');if(!['LIVE','TEST'].includes(sessionStorage.getItem('wp-mode')||''))sessionStorage.setItem('wp-mode','LIVE');location.replace(destination());}catch(e){setError(describe(e));if(e instanceof ApiError&&e.status>=500)setState('unavailable');}finally{setBusy(false)}}
+ async function probe(){setError('');try{setHealth(await api<Record<string,unknown>>('health'))}catch(e){setHealth(null);setError(describe(e))}}
+ return <main className="auth-screen"><div className="auth-wrap"><div className="brand auth-brand"><Activity size={32}/><span>Web<span className="accent">Pulse</span><small>INTELLIGENCE</small></span></div><Card><div className="auth-title"><ShieldCheck size={22}/><h1>Workspace sign-in</h1></div><p className="muted">One secure session for the entire workspace.</p>{error&&<p role="alert" className="alert">{error}</p>}{state==='checking'?<p role="status">Checking your session…</p>:state==='unavailable'?<><p>The server is unavailable. Signing in cannot resolve a backend configuration error.</p><Button onClick={check}>Retry connection</Button></>:<form onSubmit={submit} className="auth-form"><label className="field"><span>Username</span><input autoComplete="username" required value={username} onChange={e=>setUsername(e.target.value)}/></label><label className="field"><span>Password</span><input type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/></label><Button disabled={busy}>{busy?'Signing in…':'Sign in'}</Button></form>}<div className="auth-actions"><Button variant="outline" onClick={probe}>Check backend readiness</Button><Button variant="outline" onClick={()=>{sessionStorage.setItem('wp-mode','DEMO');location.replace(destination())}}>Open demo workspace</Button></div>{health&&<pre>{JSON.stringify(health,null,2)}</pre>}<p className="muted">Use an administrator-provisioned account. Demo data is separate from server data.</p></Card></div></main>
+}

@@ -86,4 +86,24 @@ jobs:
           done
           cd ..
           php backend/tests/analysis-integration.php
-
+  staging-release:
+    name: Publish DigiOps staging release
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [frontend, php, python]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: webpulse-staging-candidate-not-for-deployment
+          path: release/
+      - name: Promote validated staging package
+        run: python3 deploy/digiops/promote.py
+      - name: Recheck promoted package and private data preservation
+        run: python3 deploy/digiops/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digiops-release
+          path: release/
+          include-hidden-files: true
+          if-no-files-found: error

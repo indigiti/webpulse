@@ -41,3 +41,6 @@ Aggregate report UI now shows imported views, sessions, bounce rate, page depth 
 
 ## Dependency remediation and scheduled aggregate intake
 Upgraded Next.js to the exact remediation version reported by the previous npm audit (16.5.0), selected a patched PostCSS range, and added a high/critical advisory CI gate. The upgrade is subject to fresh build, audit and browser tests. Added a private signed aggregate inbox CLI, bounded batch processing, replay/duplicate rejection and regression tests. The inbox automates ingestion of existing authorized exports only; source collection, actual cron, independent probe provisioning, global city data and full multi-tenant isolation are still separate requirements. No DigiOps/Cloudways credentials or host access are available in this repository session.
+
+## Staging release publication
+Following operator registration in DigiOps, main-branch validation promotes the exact same-run package to the expected digiops-release artifact only after all three validation jobs pass. Release metadata explicitly limits the artifact to staging and denies production approval. This fixes artifact discovery without enabling automatic visitor collection, external probes or deployment itself. No hosting access or production clearance is claimed.

@@ -36,3 +36,5 @@ Implemented externally provisioned shared-workspace owner/editor/viewer roles (n
 
 ## City suggestions and role UI
 A starter city index covers 25 country groups and supports local search alongside manually entered labels. It is not a comprehensive worldwide city dataset. Viewer configuration controls are read-only. Regional monitoring imports remain TEST data, not site traffic. No direct collector, externally executed probe, multi-tenant isolation, automatic job lease or production deployment is claimed.
+
+Aggregate report UI now shows imported views, sessions, bounce rate, page depth and source classification with coverage and provenance; monitoring exports have a separate table. Added a loopback-only CI PHP-to-FastAPI integration test including invalid-token rejection, and concise dependency audit details in CI logs. The deployment environment and independent security clearance remain unverified.

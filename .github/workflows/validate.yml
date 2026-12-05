@@ -27,6 +27,7 @@ jobs:
       - name: Record dependency audit (candidate review evidence)
         run: |
           npm audit --json > dependency-audit.json || test -s dependency-audit.json
+          node -e "const a=require('./dependency-audit.json'); for(const [k,v] of Object.entries(a.vulnerabilities||{})) console.log(k,v.severity,v.range,JSON.stringify(v.fixAvailable));"
       - uses: actions/upload-artifact@v4
         with:
           name: webpulse-dependency-audit
@@ -66,3 +67,21 @@ jobs:
           python-version: '3.12'
       - run: pip install -r ai-backend/requirements.txt
       - run: cd ai-backend && python -m pytest
+      - name: Local PHP-to-FastAPI integration
+        env:
+          WEBPULSE_ANALYSIS_TOKEN: ci-only-test-token-not-for-production-123456789
+          WEBPULSE_ANALYSIS_PORT: '8765'
+        run: |
+          php -m | grep -i '^curl
+
+          cd ai-backend
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8765 > /tmp/webpulse-analysis-ci.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl --fail --silent -H "X-Service-Token: $WEBPULSE_ANALYSIS_TOKEN" http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          cd ..
+          php backend/tests/analysis-integration.php
+

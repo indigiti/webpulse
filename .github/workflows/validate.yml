@@ -68,6 +68,7 @@ jobs:
       - run: php backend/tests/business-reports.php
       - run: php backend/tests/passwordless.php
       - run: php backend/tests/email-link.php
+      - run: php backend/tests/owner-setup.php
   python:
     runs-on: ubuntu-latest
     steps:

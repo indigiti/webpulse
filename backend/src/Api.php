@@ -14,6 +14,7 @@ require_once __DIR__.'/SiteDiagnostics.php';
 require_once __DIR__.'/Uptime.php';
 require_once __DIR__.'/BusinessReports.php';
 require_once __DIR__.'/Passwordless.php';
+require_once __DIR__.'/OwnerSetup.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
 function body():array{
@@ -62,6 +63,12 @@ function planData(array $b):array{
 }
 function dispatch(Store $store,string $method,string $path):array{
     if($method==='GET'&&$path==='health'){$store->transact(fn($s)=>true,false);return ['php'=>'reachable','storage'=>'configured','authentication'=>accounts()?'configured':'setup_required','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];}
+    if($method==='GET'&&$path==='auth/options')return signInOptions(time());
+    if($method==='POST'&&$path==='auth/setup-owner'){
+        $account=createInitialOwner($store,body(),time());
+        if(!session_regenerate_id(true))throw new RuntimeFault('SESSION_ROTATION','Owner created; sign in with your new password.');
+        $_SESSION=accountSession('owner',$account);return ['name'=>'owner','role'=>'owner','csrf'=>$_SESSION['csrf']];
+    }
     if($method==='POST'&&$path==='auth/request-link')return requestEmailLink($store,time());
     if($method==='POST'&&$path==='auth/link'){
         $b=body();$account=consumeOwnerLink($b['token']??null,time());

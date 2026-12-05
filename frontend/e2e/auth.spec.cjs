@@ -86,3 +86,30 @@ test('browser requests passwordless email without entering an address or passwor
  await expect(page.getByText(/Check the configured administrator mailbox/)).toBeVisible();
  expect(requested).toBe(1);
 });
+
+test('initial owner setup is browser-only and hides unconfigured email',async({page})=>{
+ let configured=false,submitted=0;const fixture='a'.repeat(64);
+ await page.route('**/api/v1/**',async route=>{
+  const p=new URL(route.request().url()).pathname.split('/api/v1/')[1];
+  if(p==='auth/options')return route.fulfill({json:{data:{ownerConfigured:configured,ownerSetup:configured?'configured':'ready',emailAvailable:false}}});
+  if(p==='auth/setup-owner'){expect(route.request().postDataJSON()).toEqual({username:'owner',activationKey:fixture,password:'fixture-strong-password',confirmation:'fixture-strong-password'});submitted++;configured=true;return route.fulfill({json:{data:{name:'owner',role:'owner',csrf:'fixture'}}})}
+  if(p==='auth/me'&&!configured)return route.fulfill({status:401,json:{error:{message:'Sign in required'}}});
+  return route.fulfill({json:{data:p==='auth/me'?{name:'owner',role:'owner',csrf:'fixture'}:[]}});
+ });
+ await page.goto('/webpulse/login/?return=%2Fprojects%2F');
+ await expect(page.getByRole('heading',{name:'One-time owner setup'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Email me a secure sign-in link'})).toHaveCount(0);
+ await page.getByLabel('Private activation key',{exact:true}).fill(fixture);
+ await page.getByLabel('New password',{exact:true}).fill('fixture-strong-password');
+ await page.getByLabel('Confirm new password',{exact:true}).fill('fixture-strong-password');
+ await page.getByRole('button',{name:'Create owner and sign in'}).click();
+ await expect(page).toHaveURL(/\/webpulse\/projects\/$/);
+ expect(submitted).toBe(1);
+});
+test('initial setup cannot proceed without private activation',async({page})=>{
+ await page.route('**/api/v1/**',route=>route.request().url().endsWith('/auth/options')?route.fulfill({json:{data:{ownerConfigured:false,ownerSetup:'activation_required',emailAvailable:false}}}):route.fulfill({status:401,json:{error:{message:'Sign in required'}}}));
+ await page.goto('/webpulse/login/');
+ await expect(page.getByRole('heading',{name:'One-time owner setup'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Create owner and sign in'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Check setup activation'})).toBeVisible();
+});

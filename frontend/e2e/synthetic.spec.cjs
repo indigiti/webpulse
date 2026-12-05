@@ -29,3 +29,24 @@ test('owner creates a bounded test plan and automatically runs its first due che
  await expect(page.getByRole('cell',{name:'http-success',exact:true})).toBeVisible();
  expect(createCount).toBe(1);expect(runCount).toBe(1);
 });
+
+test('campaign website testing opens the authorized test module with the selected website',async({page})=>{
+ const id='11111111-1111-4111-8111-111111111111';
+ const project={id,title:'Campaign fixture',canonicalOrigin:'https://example.org',verificationStatus:'verified',environment:'staging',revision:1};
+ let writes=0;
+ await page.addInitScript(()=>sessionStorage.setItem('wp-mode','LIVE'));
+ await page.route('**/api/v1/**',async route=>{
+  const req=route.request(),p=new URL(req.url()).pathname.split('/api/v1/')[1];
+  if(req.method()!=='GET')writes++;
+  if(p==='auth/me')return route.fulfill({json:{data:{name:'owner',role:'owner',csrf:'fixture'}}});
+  if(p==='projects')return route.fulfill({json:{data:[project]}});
+  if(p==='synthetic')return route.fulfill({json:{data:{enabled:true,plans:[],runs:[]}}});
+  return route.fulfill({json:{data:[]}});
+ });
+ await page.goto('/webpulse/projects/detail/?id='+id);
+ await page.getByRole('link',{name:'Test campaign website'}).click();
+ await expect(page).toHaveURL(/\/webpulse\/synthetic\/\?id=/);
+ await expect(page.getByLabel('Verified website',{exact:true})).toHaveValue(id);
+ await expect(page.getByText('Campaign website:',{exact:true})).toBeVisible();
+ expect(writes).toBe(0);
+});

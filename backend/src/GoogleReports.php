@@ -12,6 +12,7 @@ function googleReport(string $url,array $payload,string $token):array{
 }
 function googleCount(mixed $v):int{
     if(is_string($v)&&preg_match('/^\d{1,9}$/D',$v))$v=(int)$v;
+    if(is_float($v)&&is_finite($v)&&floor($v)===$v&&$v>=0&&$v<=100000000)$v=(int)$v;
     if(!is_int($v)||$v<0||$v>100000000)throw new RuntimeException('Invalid Google count');return $v;
 }
 function googleRequest(array $project,string $kind,string $property,string $date):array{

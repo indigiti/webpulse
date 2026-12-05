@@ -33,28 +33,32 @@ function saveEvidence(array &$s,array $b,int $now,string $channel='operator'):ar
     if($kind==='geo'&&!in_array($scope,['ChatGPT','Perplexity','Gemini','Claude','Copilot','Grok','Other'],true))bad('Choose a provider as scope');
     if($kind==='vitals'&&!in_array($scope,['mobile-p75','desktop-p75','all-p75'],true))bad('Scope must describe device and p75');
     $period=strField($b,'period',80);
-    $key=hash('sha256',json_encode([$p['id'],$kind,$date,$source,$scope,$period],JSON_THROW_ON_ERROR));
+    $key=hash('sha256',json_encode([$p['id'],$kind,$date,$source,$scope,$period,$channel],JSON_THROW_ON_ERROR));
     foreach(evidenceRows($s) as $old)if($old['key']===$key)throw new HttpError(409,'Evidence record already exists');
     if(count($s['evidence']??[])>=1500)throw new HttpError(409,'Evidence capacity reached; archive before importing more');
     $r=entity(['key'=>$key,'projectId'=>$p['id'],'kind'=>$kind,'date'=>$date,'source'=>$source,'scope'=>$scope,'period'=>$period,'metrics'=>$metrics,'provenance'=>$channel==='google-api'?'Google API response; operator-selected authorized property':'Operator-attested observation; not independently verified']);
     $s['evidence'][]=$r;audit($s,'evidence.import',$r['id']);return $r;
 }
-/** Baseline only: require 14 contiguous completed days, one project/source/scope/period. */
+/** Baseline only: 14 contiguous completed days ending at a report no more than seven days old. */
 function trafficBaseline(array $rows,int $now):array{
     $days=[];foreach($rows as $r)$days[$r['date']]=$r['metrics']['views'];
     $today=gmdate('Y-m-d',$now);$recent=[];$prior=[];
+    if(!$days)return ['status'=>'insufficient','requiredDays'=>14,'note'=>'No daily evidence'];
+    $latest=max(array_keys($days));
+    if($latest>=$today||$latest<gmdate('Y-m-d',$now-7*86400))return ['status'=>'insufficient','requiredDays'=>14,'note'=>'Latest evidence must be within the last seven completed days'];
+    $end=strtotime($latest.'T00:00:00Z');
     for($i=1;$i<=14;$i++){
-        $d=gmdate('Y-m-d',$now-$i*86400);
-        if(!array_key_exists($d,$days))return ['status'=>'insufficient','requiredDays'=>14,'note'=>'Requires 14 contiguous days ending yesterday; no missing-day imputation.'];
+        $d=gmdate('Y-m-d',$end-($i-1)*86400);
+        if(!array_key_exists($d,$days))return ['status'=>'insufficient','requiredDays'=>14,'note'=>'Requires 14 contiguous days ending at the latest report; no missing-day imputation.'];
         if($i<=7)$recent[]=$days[$d];else $prior[]=$days[$d];
     }
     $a=array_sum($recent)/7;$b=array_sum($prior)/7;$change=$b>0?100*($a-$b)/$b:null;
-    return ['status'=>'baseline','asOf'=>$today,'recentAverage'=>round($a,1),'previousAverage'=>round($b,1),'changePercent'=>$change===null?null:round($change,1),'nextSevenDayViews'=>round($a*7),'flag'=>$change!==null&&abs($change)>=30?'review change':'no threshold flag','note'=>'Flat trailing seven-day baseline, not a predictive model or statistical anomaly test. Threshold: absolute 30% change.'];
+    return ['status'=>'baseline','asOf'=>$latest,'generatedDate'=>$today,'recentAverage'=>round($a,1),'previousAverage'=>round($b,1),'changePercent'=>$change===null?null:round($change,1),'nextSevenDayViews'=>round($a*7),'flag'=>$change!==null&&abs($change)>=30?'review change':'no threshold flag','note'=>'Seven-day baseline following the last observed date, not a predictive model or statistical anomaly test. Threshold: absolute 30% change.'];
 }
 function evidenceBriefing(array $s,int $now):array{
     $groups=[];foreach(evidenceRows($s) as $r)if($r['kind']==='ga4'){
-      $key=hash('sha256',json_encode([$r['projectId'],$r['source'],$r['scope'],$r['period']]));
+      $key=hash('sha256',json_encode([$r['projectId'],$r['source'],$r['scope'],$r['period'],$r['provenance']]));
       $groups[$key][]=$r;
     }
-    $out=[];foreach($groups as $g){$r=$g[0];$out[]=['projectId'=>$r['projectId'],'source'=>$r['source'],'scope'=>$r['scope'],'period'=>$r['period']]+trafficBaseline($g,$now);}return $out;
+    $out=[];foreach($groups as $g){$r=$g[0];$out[]=['projectId'=>$r['projectId'],'source'=>$r['source'],'scope'=>$r['scope'],'period'=>$r['period'],'provenance'=>$r['provenance']]+trafficBaseline($g,$now);}return $out;
 }

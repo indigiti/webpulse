@@ -50,3 +50,6 @@ The IP-family reporting preference uses two visible accessible checkbox cards an
 
 ## Network Intelligence
 New /network/ route and project link. Includes IPv4/IPv6, region and time filters, weighted timing and check-success comparisons, history, DNS/TLS/HTTP aggregate status, ISP/ASN grouping, observed failure flags, CSV export and owner-only authorized external probe metadata registry. Import supports optional validated metrics and optional registry linkage; old records remain compatible and missing metrics stay unknown. DEMO is isolated; server network reports are TEST only. Registry is not worker execution; no external notification delivery, automated monitoring, raw visitor IPs, or independently verified uptime SLA. Tests added for validation, role gates, weighted summaries, CSV and UI mode separation.
+
+## Runtime error diagnostics
+Separated storage, session, configuration and code-load failures using safe error categories and reference IDs. Private session initialization now uses the application's nonpublic storage and checks session setup/rotation success. Added package smoke regressions for invalid storage and session creation. Hosting permissions and the precise current deployed failure are still unverified; no credentials or existing state are reset.

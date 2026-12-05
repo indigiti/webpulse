@@ -33,6 +33,24 @@ def main():
         assert body["data"]["php"] == "reachable", body
         assert body["data"]["collector"] == "disabled", body
         assert body["data"]["authentication"] == "setup_required", body
+        assert body["data"]["sessionStorage"] == "not checked by health endpoint"
+        assert not (storage/"sessions").exists()
+        invalid_storage = dict(env, WEBPULSE_STORAGE=str(app/"public_html"/"unsafe"))
+        invalid = subprocess.run(["php","-r",code,str(app/"public_html"),str(api)],env=invalid_storage,capture_output=True,text=True,check=True)
+        assert json.loads(invalid.stdout)["error"]["code"] == "STORAGE_UNSAFE"
+        # A regular file cannot serve as the private directory.
+        blocked_path = storage/"blocked"
+        blocked_path.write_text("not a directory")
+        blocked = subprocess.run(["php","-r",code,str(app/"public_html"),str(api)],env=dict(env,WEBPULSE_STORAGE=str(blocked_path)),capture_output=True,text=True,check=True)
+        assert json.loads(blocked.stdout)["error"]["code"] == "STORAGE_CREATE_FAILED"
+        blocked_path.unlink()
+        # Exercise private session bootstrap with a deliberately invalid login body;
+        # the session must be initialized before request validation.
+        login = code.replace('"health"','"auth/login"').replace('"GET"','"POST"').replace('require $argv[2];','$_SERVER["HTTP_ORIGIN"]="https://stage.digiti.in";require $argv[2];')
+        session = subprocess.run(["php","-r",login,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
+        assert (storage/"sessions").is_dir(), session.stdout
+        assert (storage/"sessions").stat().st_mode & 0o777 == 0o700
+        assert json.loads(session.stdout)["error"]["code"] == "REQUEST_FAILED", session.stdout
         auth = code.replace('"health"','"auth/me"')
         guest = subprocess.run(["php","-r",auth,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
         assert json.loads(guest.stdout)["error"]["message"] == "Sign in required", guest.stdout

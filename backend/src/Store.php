@@ -1,23 +1,33 @@
 <?php
 declare(strict_types=1);
+final class RuntimeFault extends RuntimeException {
+    public function __construct(public string $faultCode,string $message){parent::__construct($message);}
+}
 final class Store {
     private string $dir;
     public function __construct(string $dir) {
-        if ($dir==='' || !str_starts_with($dir,'/')) throw new RuntimeException('Private storage is not configured');
-        if(!is_dir($dir) && !mkdir($dir,0700,true)) throw new RuntimeException('Storage unavailable');
+        if ($dir==='' || !str_starts_with($dir,'/')) throw new RuntimeFault('STORAGE_NOT_CONFIGURED','Private storage is not configured.');
+        if(is_link($dir))throw new RuntimeFault('STORAGE_UNSAFE','Private storage path is not safe.');
+        if(!is_dir($dir) && !@mkdir($dir,0700,true) && !is_dir($dir)) throw new RuntimeFault('STORAGE_CREATE_FAILED','Private storage directory could not be created. Check Cloudways application permissions.');
         $real=realpath($dir); $doc=realpath($_SERVER['DOCUMENT_ROOT']??'') ?: null;
-        if(!$real || ($doc && ($real===$doc || str_starts_with($real,$doc.'/')))) throw new RuntimeException('Storage must be private');
+        if(!$real || ($doc && ($real===$doc || str_starts_with($real,$doc.'/')))) throw new RuntimeFault('STORAGE_UNSAFE','Private storage must be outside the web document root.');
+        if(!is_readable($real)||!is_writable($real))throw new RuntimeFault('STORAGE_PERMISSION','Private storage is not readable and writable by PHP. Check Cloudways application permissions.');
         $this->dir=$real;
     }
     public function transact(callable $fn, bool $write=true): mixed {
-        $lock=fopen($this->dir.'/state.lock','c'); if(!$lock||!flock($lock,LOCK_EX))throw new RuntimeException('Lock unavailable');
+        $lockPath=$this->dir.'/state.lock';
+        if(is_link($lockPath))throw new RuntimeFault('STORAGE_UNSAFE','Private state lock is not safe.');
+        $lock=@fopen($lockPath,'c'); if(!$lock)throw new RuntimeFault('STORAGE_LOCK_FAILED','PHP could not open the private storage lock. Check application permissions.');
+        if(!flock($lock,LOCK_EX)){fclose($lock);throw new RuntimeFault('STORAGE_LOCK_FAILED','Private storage lock is unavailable.');}
         try {
             $file=$this->dir.'/state.json';
+            if(is_link($file))throw new RuntimeFault('STORAGE_UNSAFE','Private state file is not safe.');
+            if(file_exists($file)&&(!is_file($file)||!is_readable($file)))throw new RuntimeFault('STORAGE_READ_FAILED','Private state file is not readable.');
             if(is_file($file)) {
-                if(filesize($file)>4000000)throw new RuntimeException('Storage limit');
+                if(filesize($file)>4000000)throw new RuntimeFault('STORAGE_LIMIT','Private JSON storage capacity reached.');
                 $state=json_decode((string)file_get_contents($file),true,512,JSON_THROW_ON_ERROR);
-                if(!is_array($state)||($state['schemaVersion']??null)!==1)throw new RuntimeException('Invalid schema');
-                foreach(['projects','campaigns','logs','loginAttempts'] as $k)if(!isset($state[$k])||!is_array($state[$k]))throw new RuntimeException('Invalid state');
+                if(!is_array($state)||($state['schemaVersion']??null)!==1)throw new RuntimeFault('STORAGE_INVALID','Private state schema is invalid. Restore a verified recovery copy; existing data has been preserved.');
+                foreach(['projects','campaigns','logs','loginAttempts'] as $k)if(!isset($state[$k])||!is_array($state[$k]))throw new RuntimeFault('STORAGE_INVALID','Private state schema is invalid. Existing data has been preserved.');
             } else $state=['schemaVersion'=>1,'projects'=>[],'campaigns'=>[],'logs'=>[],'loginAttempts'=>[]];
             if(!array_key_exists('reviews',$state))$state['reviews']=[];
             if(!is_array($state['reviews']))throw new RuntimeException('Invalid reviews state');

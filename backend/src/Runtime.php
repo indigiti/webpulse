@@ -8,7 +8,7 @@ function configureRuntime():void {
     if(!getenv('WEBPULSE_APP_ORIGIN')&&$packaged)putenv('WEBPULSE_APP_ORIGIN=https://stage.digiti.in');
     if(!getenv('WEBPULSE_STORAGE')&&$packaged){
         $storage=$private.'/storage';
-        if(is_link($storage))throw new RuntimeException('Private storage symlink rejected');
+        if(is_link($storage))throw new RuntimeFault('STORAGE_UNSAFE','Private storage symlink rejected.');
         putenv('WEBPULSE_STORAGE='.$storage);
     }
 }
@@ -24,8 +24,24 @@ function privateOwnerHash():?string{
     if(!$storage)return null;
     $path=$storage.'/owner.hash';
     if(!file_exists($path)&&!is_link($path))return null;
-    if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>1024||(fileperms($path)&0077)!==0)throw new RuntimeException('Owner credential file is invalid');
+    if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>1024||(fileperms($path)&0077)!==0)throw new RuntimeFault('OWNER_CREDENTIAL_INVALID','Owner credential file is unreadable or has unsafe permissions. Contact the hosting administrator.');
     $hash=trim((string)file_get_contents($path));
-    if(password_get_info($hash)['algo']===null)throw new RuntimeException('Owner credential hash is invalid');
+    if(password_get_info($hash)['algo']===null)throw new RuntimeFault('OWNER_CREDENTIAL_INVALID','Owner credential configuration is invalid. Contact the hosting administrator.');
     return $hash;
+}
+
+/** Sessions stay in a nonpublic per-application directory, outside releases. */
+function startWorkspaceSession():void {
+    $root=realpath(getenv('WEBPULSE_STORAGE')?:'');
+    if(!$root)throw new RuntimeFault('SESSION_STORAGE','Private session storage is unavailable.');
+    $dir=$root.'/sessions';
+    if(is_link($dir)||(!is_dir($dir)&&!@mkdir($dir,0700)&&!is_dir($dir))||realpath($dir)!==$dir||!is_writable($dir)||!is_readable($dir))
+        throw new RuntimeFault('SESSION_STORAGE','PHP cannot initialize private session storage. Check Cloudways application permissions.');
+    if((fileperms($dir)&0077)!==0)throw new RuntimeFault('SESSION_STORAGE','Private session directory permissions are unsafe.');
+    if(session_status()!==PHP_SESSION_NONE)throw new RuntimeFault('SESSION_START','Unexpected PHP session state.');
+    if(ini_set('session.save_handler','files')===false||ini_set('session.save_path',$dir)===false||ini_set('session.use_strict_mode','1')===false)
+        throw new RuntimeFault('SESSION_CONFIGURATION','PHP session settings cannot be configured.');
+    session_name('webpulse_session');
+    if(!session_set_cookie_params(['lifetime'=>0,'path'=>getenv('WEBPULSE_MOUNT')?:'/webpulse/','secure'=>true,'httponly'=>true,'samesite'=>'Strict'])||!@session_start())
+        throw new RuntimeFault('SESSION_START','PHP could not start a secure workspace session.');
 }

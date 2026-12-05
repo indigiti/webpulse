@@ -1,26 +1,38 @@
 <?php
 declare(strict_types=1);
-/** Resolve only the registered staging layout; never derive trust from request headers. */
-function configureRuntime():void {
+/** Compute registered staging defaults in PHP without mutating process environment.
+ * Shared hosting may disable putenv(). Explicit operator settings still take precedence.
+ * Never use request Host, Origin, query parameters or client headers as configuration.
+ */
+function runtimeStorage():string {
+    $explicit=getenv('WEBPULSE_STORAGE');
+    if(is_string($explicit)&&$explicit!=='')return $explicit;
+    $private=registeredPrivateRoot();
+    return $private===null?'':$private.'/storage';
+}
+function registeredPrivateRoot():?string {
     $private=dirname(__DIR__,3);
-    $packaged=basename($private)==='webpulse'&&basename(dirname($private))==='private_html'
-        &&__DIR__===$private.'/app/backend/src';
-    if(!getenv('WEBPULSE_APP_ORIGIN')&&$packaged)putenv('WEBPULSE_APP_ORIGIN=https://stage.digiti.in');
-    if(!getenv('WEBPULSE_STORAGE')&&$packaged){
-        $storage=$private.'/storage';
-        if(is_link($storage))throw new RuntimeFault('STORAGE_UNSAFE','Private storage symlink rejected.');
-        putenv('WEBPULSE_STORAGE='.$storage);
-    }
+    return basename($private)==='webpulse'&&basename(dirname($private))==='private_html'
+        &&__DIR__===$private.'/app/backend/src'?$private:null;
+}
+function runtimeOrigin():string {
+    $explicit=getenv('WEBPULSE_APP_ORIGIN');
+    if(is_string($explicit)&&$explicit!=='')return $explicit;
+    return registeredPrivateRoot()!==null?'https://stage.digiti.in':'';
+}
+function configureRuntime():void {
+    $storage=runtimeStorage();
+    if($storage!==''&&is_link($storage))throw new RuntimeFault('STORAGE_UNSAFE','Private storage symlink rejected.');
 }
 function configuredOrigin():string {
-    $origin=getenv('WEBPULSE_APP_ORIGIN');
+    $origin=runtimeOrigin();
     if(!$origin)throw new HttpError(503,'Application origin is not configured');
     try{$canonical=canonicalOrigin($origin);}catch(InvalidArgumentException){throw new HttpError(503,'Application origin configuration is invalid');}
     if($canonical!==$origin)throw new HttpError(503,'Application origin must be a canonical HTTPS origin');
     return $canonical;
 }
 function privateOwnerHash():?string{
-    $storage=getenv('WEBPULSE_STORAGE');
+    $storage=runtimeStorage();
     if(!$storage)return null;
     $path=$storage.'/owner.hash';
     if(!file_exists($path)&&!is_link($path))return null;
@@ -32,7 +44,7 @@ function privateOwnerHash():?string{
 
 /** Sessions stay in a nonpublic per-application directory, outside releases. */
 function startWorkspaceSession():void {
-    $root=realpath(getenv('WEBPULSE_STORAGE')?:'');
+    $root=realpath(runtimeStorage());
     if(!$root)throw new RuntimeFault('SESSION_STORAGE','Private session storage is unavailable.');
     $dir=$root.'/sessions';
     if(is_link($dir)||(!is_dir($dir)&&!@mkdir($dir,0700)&&!is_dir($dir))||realpath($dir)!==$dir||!is_writable($dir)||!is_readable($dir))

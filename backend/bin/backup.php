@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require __DIR__.'/../src/Api.php';
 try{
     configureRuntime();
-    $store=new Store(getenv('WEBPULSE_STORAGE')?:'');$command=$argv[1]??'';
+    $store=new Store(runtimeStorage());$command=$argv[1]??'';
     if($command==='create')$result=$store->transact(function(&$s){$r=backupCreate($s);audit($s,'backup.create',$r['id']);return $r;});
     elseif($command==='list')$result=$store->transact(fn($s)=>backupList(),false);
     elseif($command==='recover'&&count($argv)===4)$result=$store->transact(fn($s)=>restoreToEmpty($argv[2],$argv[3]),false);

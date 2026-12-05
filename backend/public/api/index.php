@@ -11,7 +11,7 @@ try{
     $phase='configuration';configureRuntime();$origin=configuredOrigin();
     $method=$_SERVER['REQUEST_METHOD']??'GET';$path=trim((string)($_GET['route']??''),'/');
     if($method!=='GET'&&($_SERVER['HTTP_ORIGIN']??'')!==$origin)throw new HttpError(403,'Origin rejected');
-    $phase='storage';$store=new Store(getenv('WEBPULSE_STORAGE')?:'');
+    $phase='storage';$store=new Store(runtimeStorage());
     // Readiness is independent of browser sessions and confirms a usable state lock.
     if($method==='GET'&&$path==='health'){
         $phase='health';$data=dispatch($store,$method,$path);
@@ -28,7 +28,7 @@ catch(RuntimeFault $e){http_response_code(503);error_log('WebPulse '.$requestId.
 catch(InvalidArgumentException $e){http_response_code(422);echo json_encode(['error'=>['code'=>'VALIDATION_ERROR','message'=>$e->getMessage()],'requestId'=>$requestId]);}
 catch(Throwable $e){
     http_response_code(503);
-    $messages=['code'=>'Private backend code could not be loaded. Check the deployed private payload.','configuration'=>'PHP runtime configuration failed. Check server environment settings.','storage'=>'Private storage initialization failed. Check PHP access to the private application directory.','health'=>'Server readiness check failed. Check private storage and account configuration.','session'=>'Secure PHP session initialization failed.','request'=>'Backend request failed. Contact the hosting administrator with the reference ID.'];
+    $messages=['code'=>'Private backend code could not be loaded. Check the deployed private payload.','configuration'=>'PHP runtime configuration failed. Contact the hosting administrator with the reference ID.','storage'=>'Private storage initialization failed. Check PHP access to the private application directory.','health'=>'Server readiness check failed. Check private storage and account configuration.','session'=>'Secure PHP session initialization failed.','request'=>'Backend request failed. Contact the hosting administrator with the reference ID.'];
     error_log('WebPulse failure '.$requestId.' phase='.$phase.' '.get_class($e));
     echo json_encode(['error'=>['code'=>'BACKEND_'.strtoupper($phase),'message'=>$messages[$phase]??'Backend unavailable.'],'requestId'=>$requestId]);
 }

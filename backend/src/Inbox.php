@@ -19,7 +19,7 @@ function consumeAggregate(Store $store,array $envelope,int $now):array{
 }
 function inboxTick(Store $store,string $dir,string $secret,int $now):array{
     if(!is_dir($dir)||is_link($dir)||realpath($dir)!==$dir||strlen($secret)<32)throw new InvalidArgumentException('Private inbox not configured');
-    $root=realpath(getenv('WEBPULSE_STORAGE')?:'');
+    $root=realpath(runtimeStorage());
     if(!$root||$dir!==$root.'/inbox')throw new InvalidArgumentException('Inbox must be inside private storage');
     $lock=fopen($dir.'/.inbox.lock','c');
     if(!$lock||!flock($lock,LOCK_EX|LOCK_NB))throw new RuntimeException('Inbox busy');

@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require __DIR__.'/../src/Api.php';
 try{
     configureRuntime();
-    $root=getenv('WEBPULSE_STORAGE')?:'';
+    $root=runtimeStorage();
     $store=new Store($root);
     if(getenv('WEBPULSE_OWNER_PASSWORD_HASH'))throw new RuntimeException('Owner is provisioned by environment; change credentials there');
     $password=fgets(STDIN,1025);

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /** Private local snapshots. No web restore or downloads. */
 function backupDirectory():string{
-    $root=getenv('WEBPULSE_STORAGE')?:'';
+    $root=runtimeStorage();
     if($root===''||!is_dir($root))throw new RuntimeException('Storage unavailable');
     $root=realpath($root);
     if(!$root)throw new RuntimeException('Storage unavailable');
@@ -44,7 +44,7 @@ function backupList():array{
 }
 function restoreToEmpty(string $id,string $target):array{
     if($target===''||!str_starts_with($target,'/')||!is_dir($target)||is_link($target))throw new RuntimeException('Existing private empty recovery directory required');
-    $target=realpath($target);$source=realpath(getenv('WEBPULSE_STORAGE')?:'');
+    $target=realpath($target);$source=realpath(runtimeStorage());
     if(!$target||!$source||$target===$source||str_starts_with($target,$source.'/')||str_starts_with($source,$target.'/'))throw new RuntimeException('Recovery must be separate from live storage');
     if(count(array_diff(scandir($target)?:[],['.','..']))!==0)throw new RuntimeException('Recovery directory must be empty');
     $snapshot=backupRead($id);$recovery=new Store($target);

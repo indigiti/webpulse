@@ -61,6 +61,7 @@ jobs:
       - run: php backend/tests/measurements.php
       - run: php backend/tests/inbox.php
       - run: php backend/tests/network.php
+      - run: php backend/tests/site-intelligence.php
   python:
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,21 @@
+# WebPulse 360 — staged engineering plan
+Standalone application; retain DigiOps and private state. Glass UI is a presentation layer, not a substitute for data.
+## Stage 1 — reliability and data (M01–M12)
+- M01–M04 automatic first-party collection, realtime dashboard, GA4 and Search Console connectors: pending actual source integrations; existing aggregate import available.
+- M05–M07 authorized monitoring, regional workers, scheduler: imported network reports and local review CLI exist; hosting, jobs and probes pending.
+- M08 validation: bounded imports, signatures, ownership checks implemented for existing inputs; extend to each new connector.
+- M09 shared owner/editor/viewer exists; multi-tenant isolation and account administration pending.
+- M10 local snapshot/recovery exists; scheduled offsite backup and restore drill pending.
+- M11 email/webhook alerts pending; imported network warning flags exist.
+- M12 secure CLI owner setup exists; password recovery pending. Host provisioning and live login not independently verified.
+## Stage 2 — search and site intelligence (M13–M28)
+- M13 first increment: offline HTML snapshot audit; no automatic fetch, crawl, ranking or indexing verification.
+- M14–M18 ranking, sitemap/robots, links, indexing, structured data: pending; JSON-LD syntax check only in snapshot audit.
+- M19–M20 real-user vitals and device performance pending.
+- M21–M22 GEO visibility and citations pending supported evidence sources; referral classification is separate.
+- M23–M28 content decay, competitor, internal links, local SEO, accessibility, technology detection pending. Missing image alt attributes are a limited snapshot check, not accessibility certification.
+## Stage 3 — advanced intelligence (M29–M45)
+- M29 private deterministic aggregate advisor exists; richer evidence-based assistant pending.
+- M30–M45 briefings, forecasting, anomaly detection, conversion funnels, attribution, revenue, changes, screenshot regression, white-label/PDF, sharing, uptime status, API/webhooks, agency management, billing and dashboard builder pending.
+## Gates
+No artificial traffic generation, fabricated search or AI citations, IP rotation, or unverified measurements. Demo remains isolated. Do not open public ingestion or outbound fetches until source authorization, rate limits, privacy, and security controls are tested. All new modules need explicit coverage and provenance. JSON remains a bounded pilot database; plan a migration before high volume or multi-tenant use.

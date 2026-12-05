@@ -105,3 +105,19 @@ pre{max-width:100%;overflow:auto}
  .auth-actions > .button,.action-row > .button{flex-basis:100%}
  .filters select{max-width:100%}
 }
+
+/* Report toolbar: distinct filter, action and explanatory rows.
+   Avoid the Tailwind .outline utility adding a second border to outline buttons. */
+.button.outline{outline-style:none}
+.button.outline:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.button:disabled{opacity:.55;box-shadow:none}
+.report-toolbar{display:flex;flex-direction:column;gap:16px}
+.report-toolbar>h2,.report-toolbar>p.report-help{margin:0}
+.report-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:end}
+.report-filter-grid>.field{margin:0;min-width:0;gap:8px}
+.report-filter-grid input,.report-filter-grid select{min-height:42px;width:100%;max-width:100%}
+.report-action-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-width:0}
+.report-action-row>.button{margin:0;min-height:42px}
+.report-help{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:1000px){.report-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.report-filter-grid>.field:last-child{grid-column:1/-1}}
+@media(max-width:560px){.report-filter-grid{grid-template-columns:1fr}.report-filter-grid>.field:last-child{grid-column:auto}.report-action-row>.button{flex:1 1 100%}}

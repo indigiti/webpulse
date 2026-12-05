@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/Store.php';
+require_once __DIR__.'/Runtime.php';
 require_once __DIR__.'/Planning.php';
 require_once __DIR__.'/Backup.php';
 require_once __DIR__.'/Access.php';
@@ -52,7 +53,7 @@ function planData(array $b):array{
     return ['projectId'=>strField($b,'projectId',36),'mode'=>'LIVE','sourceGroup'=>$source,'dailyVisitorGoal'=>intField($b,'dailyVisitorGoal',0,1000000),'bounceRateImprovementGoal'=>intField($b,'bounceRateImprovementGoal',0,100),'averageEngagementSecondsGoal'=>intField($b,'averageEngagementSecondsGoal',0,3600),'pageDepthGoal'=>intField($b,'pageDepthGoal',1,100),'topics'=>strField($b,'topics',2000,false),'referrerUrls'=>sourceReferences($b,'referrerUrls'),'socialUrls'=>sourceReferences($b,'socialUrls'),'targetCountries'=>strField($b,'targetCountries',300,false),'device'=>$device,'entryPaths'=>$paths,'providerFocus'=>array_values($providers),'growthGoal'=>intField($b+['growthGoal'=>0],'growthGoal',0,100),'reviewCadence'=>optionField($b,'reviewCadence',['weekly','monthly','quarterly'],'weekly'),'targetCities'=>strField($b,'targetCities',600,false),'journeyMeasurement'=>boolField($b,'journeyMeasurement'),'smartReports'=>boolField($b,'smartReports'),'reportIpFamily'=>optionField($b,'reportIpFamily',['all','ipv4','ipv6'],'all'),'state'=>'draft'];
 }
 function dispatch(Store $store,string $method,string $path):array{
-    if($method==='GET'&&$path==='health')return ['php'=>'reachable','storage'=>'configured','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];
+    if($method==='GET'&&$path==='health'){$store->transact(fn($s)=>true,false);return ['php'=>'reachable','storage'=>'configured','authentication'=>accounts()?'configured':'setup_required','collector'=>'disabled','scheduler'=>'local review CLI available; cron unverified','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];}
     if($method==='POST'&&$path==='auth/login'){
         $b=body();$all=accounts();if(!$all)throw new HttpError(503,'Authentication is not configured');
         $name=$b['username']??'owner';$account=is_string($name)?($all[$name]??null):null;

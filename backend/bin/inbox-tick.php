@@ -4,6 +4,7 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require __DIR__.'/../src/Api.php';
 require __DIR__.'/../src/Inbox.php';
 try{
+    configureRuntime();
     $store=new Store(getenv('WEBPULSE_STORAGE')?:'');
     $root=realpath(getenv('WEBPULSE_STORAGE')?:'');
     $secret=getenv('WEBPULSE_INBOX_SECRET')?:'';

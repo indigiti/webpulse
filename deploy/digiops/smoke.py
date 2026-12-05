@@ -23,16 +23,38 @@ def main():
         shutil.copytree(RELEASE / "public", public, dirs_exist_ok=True)
         shutil.copytree(RELEASE / "private", private, dirs_exist_ok=True)
         assert sentinel.read_text() == "persistent"
-        env = dict(os.environ, WEBPULSE_STORAGE=str(storage), WEBPULSE_APP_ORIGIN="https://stage.example.test")
-        env.pop("WEBPULSE_CODE_ROOT", None)
+        env = dict(os.environ)
+        for key in ("WEBPULSE_CODE_ROOT","WEBPULSE_STORAGE","WEBPULSE_APP_ORIGIN","WEBPULSE_OWNER_PASSWORD_HASH","WEBPULSE_ACCOUNTS_JSON"):
+            env.pop(key, None)
         api = public / "api/index.php"
         code = '$_GET["route"]="health";$_SERVER["REQUEST_METHOD"]="GET";$_SERVER["DOCUMENT_ROOT"]=$argv[1];require $argv[2];'
         result = subprocess.run(["php","-r",code,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
         body = json.loads(result.stdout)
         assert body["data"]["php"] == "reachable", body
         assert body["data"]["collector"] == "disabled", body
+        assert body["data"]["authentication"] == "setup_required", body
+        auth = code.replace('"health"','"auth/me"')
+        guest = subprocess.run(["php","-r",auth,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
+        assert json.loads(guest.stdout)["error"]["message"] == "Sign in required", guest.stdout
+        bad_origin = code.replace('"GET"','"POST"').replace('require $argv[2];','$_SERVER["HTTP_ORIGIN"]="https://untrusted.example";require $argv[2];')
+        rejected = subprocess.run(["php","-r",bad_origin,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
+        assert json.loads(rejected.stdout)["error"]["message"] == "Origin rejected", rejected.stdout
+        setup = private / "app/backend/bin/setup-owner.php"
+        test_password = "local-smoke-fixture-only-123456"
+        provision = subprocess.run(["php",str(setup)],input=test_password+"\n",env=env,capture_output=True,text=True,check=True)
+        assert "Owner configured" in provision.stdout
+        assert (storage/"owner.hash").stat().st_mode & 0o777 == 0o600
+        verify = '$h=trim(file_get_contents($argv[1]));exit(password_verify($argv[2],$h)?0:1);'
+        subprocess.run(["php","-r",verify,str(storage/"owner.hash"),test_password],env=env,check=True)
+        duplicate = subprocess.run(["php",str(setup)],input="another-fixture-password\n",env=env,capture_output=True,text=True)
+        assert duplicate.returncode != 0
+        subprocess.run(["php","-r",verify,str(storage/"owner.hash"),test_password],env=env,check=True)
+        health = subprocess.run(["php","-r",code,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
+        assert json.loads(health.stdout)["data"]["authentication"] == "configured"
+        credential_before = (storage/"owner.hash").read_bytes()
         shutil.copytree(RELEASE / "private", private, dirs_exist_ok=True)
         assert sentinel.read_text() == "persistent"
+        assert (storage/"owner.hash").read_bytes() == credential_before
     print("Mock split-payload smoke test passed. Not a live DigiOps deployment or rollback.")
 if __name__ == "__main__":
     main()

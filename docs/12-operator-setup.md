@@ -9,3 +9,10 @@ All settings below must be configured privately on the host. Never commit creden
 
 ## Automated private aggregate inbox
 An operator may enable the private inbox consumer after reviewing source authorization and consent. Set WEBPULSE_INBOX_SECRET privately, create the inbox directory inside private storage with restrictive permissions, and schedule backend/bin/inbox-tick.php using the host-approved cron mechanism. It only accepts authenticated, time-bounded, completed-day aggregate exports from a separately authorized existing analytics or monitoring source. It rejects duplicate records, invalid signatures and expired envelopes; it never creates visits or runs probes. The source producer and host cron must be configured independently. Do not treat signed counts as independently verified human visits.
+
+## Registered DigiOps staging defaults
+For the exact private_html/webpulse/app/backend/src layout, WebPulse defaults to https://stage.digiti.in and the sibling private_html/webpulse/storage directory. Explicit environment values take precedence; the origin must be a canonical HTTPS origin. No request Host/Origin value is used as trusted configuration. Other layouts still require environment configuration. If the owner hash environment variable is absent, the server may read a private storage/owner.hash file (0600). An administrator can provision it once via backend/bin/setup-owner.php using a password on stdin, with no password on the command line and no output of credentials. In an authorized Bash shell from the Cloudways application root:
+    read -r -s -p 'New WebPulse owner password (16–72 bytes): ' WP_PASSWORD; printf '\n'
+    printf '%s\n' "$WP_PASSWORD" | php private_html/webpulse/app/backend/bin/setup-owner.php
+    unset WP_PASSWORD
+No default credentials, no public setup route, and no overwriting an existing owner. Credential files remain outside the executable release and snapshot data. The PHP process must be able to read the file as its owner. Health reports whether authentication is configured; it does not expose the hash. For other hosts, configure WEBPULSE_APP_ORIGIN and WEBPULSE_STORAGE explicitly. 

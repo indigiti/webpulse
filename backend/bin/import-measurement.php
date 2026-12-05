@@ -3,6 +3,7 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require __DIR__.'/../src/Api.php';
 try{
+    configureRuntime();
     if(count($argv)!==3||!in_array($argv[1],['analytics','monitoring'],true)||!is_file($argv[2])||filesize($argv[2])>65536)throw new InvalidArgumentException('Use analytics|monitoring PRIVATE_AGGREGATE_JSON_FILE');
     $b=json_decode((string)file_get_contents($argv[2]),true,32,JSON_THROW_ON_ERROR);
     if(!is_array($b))throw new InvalidArgumentException('JSON object required');

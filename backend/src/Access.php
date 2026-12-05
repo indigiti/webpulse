@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /** Accounts are provisioned outside deployable source and JSON backups. Shared workspace only. */
 function accounts():array {
-    $all=[];$owner=getenv('WEBPULSE_OWNER_PASSWORD_HASH');
+    $all=[];$owner=getenv('WEBPULSE_OWNER_PASSWORD_HASH')?:privateOwnerHash();
     if(is_string($owner)&&$owner!=='')$all['owner']=['hash'=>$owner,'role'=>'owner'];
     $raw=getenv('WEBPULSE_ACCOUNTS_JSON');
     if($raw!==false&&$raw!==''){

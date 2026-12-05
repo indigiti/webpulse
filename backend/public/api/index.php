@@ -8,8 +8,8 @@ if(!is_file($root.'/src/Api.php')){http_response_code(503);echo json_encode(['er
 require_once $root.'/src/Api.php';
 $requestId=uuid();
 try{
-    $origin=getenv('WEBPULSE_APP_ORIGIN');
-    if(!$origin)throw new HttpError(503,'Application origin is not configured');
+    configureRuntime();
+    $origin=configuredOrigin();
     $method=$_SERVER['REQUEST_METHOD']??'GET';
     if($method!=='GET'&&($_SERVER['HTTP_ORIGIN']??'')!==$origin)throw new HttpError(403,'Origin rejected');
     ini_set('session.use_strict_mode','1');session_name('webpulse_session');

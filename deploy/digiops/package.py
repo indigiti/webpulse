@@ -16,11 +16,11 @@ def copy_tree(source, dest):
             raise RuntimeError(f"Unexpected symlink: {path}")
         if path.is_file():
             rel = path.relative_to(source)
-            blocked = {".git", "node_modules", "storage", "backups", "sessions", "runtime", "logs", "__pycache__"}
+            blocked = {".git", "node_modules", "storage", "backups", "sessions", "runtime", "logs", "inbox", "__pycache__"}
             # Next static /logs route is public UI, never private runtime logs.
             if source == ROOT / "frontend/out" and rel.parts[0] == "logs":
                 blocked = blocked - {"logs"}
-                if str(rel) not in {"logs/index.html", "logs/index.txt"}:
+                if not (rel.name == "index.html" or (rel.suffix == ".txt" and (rel.name == "index.txt" or rel.name.startswith("__next.") or "__next" in rel.parts))):
                     raise RuntimeError(f"Unexpected static logs route file: {rel}")
             if any(x in blocked or x.startswith(".env") for x in rel.parts):
                 raise RuntimeError(f"Unexpected runtime file: {rel}")

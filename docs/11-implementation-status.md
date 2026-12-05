@@ -44,3 +44,6 @@ Upgraded Next.js to the exact remediation version reported by the previous npm a
 
 ## Staging release publication
 Following operator registration in DigiOps, main-branch validation promotes the exact same-run package to the expected digiops-release artifact only after all three validation jobs pass. Release metadata explicitly limits the artifact to staging and denies production approval. This fixes artifact discovery without enabling automatic visitor collection, external probes or deployment itself. No hosting access or production clearance is claimed.
+
+## IP-family checkbox UI
+The IP-family reporting preference uses two visible accessible checkbox cards and a Select both action. Both are selected by default; at least one is required. The saved enum remains all/ipv4/ipv6, so existing configurations and server validation remain compatible. Added browser regression coverage for toggles, minimum selection, persistence and selecting both. No IP generation, address rotation, or additional measurement collection is enabled; this remains a reporting preference.

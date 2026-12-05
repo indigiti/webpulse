@@ -34,3 +34,26 @@ test('mobile drawer opens and configuration remains usable',async({page})=>{
  await page.getByRole('link',{name:'Projects',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Explore your projects'})).toBeVisible();
 });
+
+test('IP family checkboxes select one or both and persist existing enum',async({page})=>{
+ await page.goto('/webpulse/projects/detail/?id=demo-publication');
+ const ipv4=page.getByRole('checkbox',{name:'IPv4',exact:true}),ipv6=page.getByRole('checkbox',{name:'IPv6',exact:true});
+ await expect(ipv4).toBeChecked();
+ await expect(ipv6).toBeChecked();
+ await ipv6.uncheck();
+ await expect(ipv4).toBeChecked();
+ await expect(ipv4).toBeDisabled();
+ await expect(ipv6).not.toBeChecked();
+ await expect(page.getByText('Selected: IPv4 only. At least one is required.')).toBeVisible();
+ await page.getByRole('button',{name:'Save draft'}).click();
+ await expect(page.getByRole('status')).toContainText('Draft saved');
+ await page.reload();
+ await expect(ipv4).toBeChecked();
+ await expect(ipv6).not.toBeChecked();
+ await ipv6.check();
+ await ipv4.uncheck();
+ await expect(ipv6).toBeDisabled();
+ await page.getByRole('button',{name:'Select both',exact:true}).click();
+ await expect(ipv4).toBeChecked();
+ await expect(ipv6).toBeChecked();
+});

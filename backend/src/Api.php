@@ -15,6 +15,7 @@ require_once __DIR__.'/Uptime.php';
 require_once __DIR__.'/BusinessReports.php';
 require_once __DIR__.'/Passwordless.php';
 require_once __DIR__.'/OwnerSetup.php';
+require_once __DIR__.'/Render.php';
 require_once __DIR__.'/Synthetic.php';
 final class HttpError extends RuntimeException {public function __construct(public int $status,string $message){parent::__construct($message);}}
 function bad(string $m):never{throw new HttpError(422,$m);}
@@ -91,8 +92,9 @@ function dispatch(Store $store,string $method,string $path):array{
     if($path==='auth/logout'&&$method==='POST'){$_SESSION=[];session_destroy();return ['signedOut'=>true];}
     if($method==='GET'&&$path==='synthetic')return $store->transact(fn($s)=>syntheticDashboard($s),false);
     if($method==='POST'&&$path==='synthetic'){$b=body();return $store->transact(fn(&$s)=>syntheticCreate($s,$b,time()));}
-    if($method==='POST'&&preg_match('#^synthetic/([a-f0-9-]{36})/(pause|run)$#D',$path,$m)){
-        if($m[2]==='pause')return $store->transact(fn(&$s)=>syntheticPause($s,$m[1]));
+    if($method==='GET'&&preg_match('#^synthetic/([a-f0-9-]{36})/screenshot$#D',$path,$m))return renderScreenshot($store,$m[1]);
+    if($method==='POST'&&preg_match('#^synthetic/([a-f0-9-]{36})/(pause|stop|run)$#D',$path,$m)){
+        if(in_array($m[2],['pause','stop'],true))return $store->transact(fn(&$s)=>syntheticPause($s,$m[1],$m[2]==='stop'?'stopped':'paused'));
         // Release the session lock so pause requests are not blocked by network I/O.
         session_write_close();
         $run=syntheticTick($store,$m[1]);

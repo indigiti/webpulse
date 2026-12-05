@@ -41,6 +41,8 @@ def main():
     private = OUT / "private/app/backend"
     for name in ("src", "bin"):
         copy_tree(ROOT / "backend" / name, private / name)
+    copy_tree(ROOT / "ai-backend/app", OUT / "private/app/ai-backend/app")
+    shutil.copyfile(ROOT / "ai-backend/requirements.txt", OUT / "private/app/ai-backend/requirements.txt")
     sha = os.environ.get("GITHUB_SHA", "")
     if not re.fullmatch("[a-f0-9]{40}", sha):
         raise RuntimeError("Exact source SHA required")
@@ -51,7 +53,7 @@ def main():
     metadata.mkdir(parents=True)
     (metadata / "release.json").write_text(payload)
     (metadata / "owner-activation.json").write_text(json.dumps({"schema":"WEBPULSE-OWNER-ACTIVATION/1","enabled":False})+"\n")
-    for required in ["public/index.html","public/projects/index.html","public/projects/detail/index.html","public/network/index.html","public/intelligence/index.html","public/evidence/index.html","public/diagnostics/index.html","public/business/index.html","public/synthetic/index.html","public/login/index.html","public/api/index.php","public/.htaccess","private/app/backend/src/Api.php","private/app/backend/bin/review-tick.php","private/app/backend/bin/issue-login-link.php","private/app/backend/bin/synthetic-tick.php"]:
+    for required in ["public/index.html","public/projects/index.html","public/projects/detail/index.html","public/network/index.html","public/intelligence/index.html","public/evidence/index.html","public/diagnostics/index.html","public/business/index.html","public/synthetic/index.html","public/login/index.html","public/api/index.php","public/.htaccess","private/app/backend/src/Api.php","private/app/backend/bin/review-tick.php","private/app/backend/bin/issue-login-link.php","private/app/backend/bin/synthetic-tick.php","private/app/ai-backend/app/render.py","private/app/ai-backend/requirements.txt"]:
         if not (OUT / required).is_file():
             raise RuntimeError(f"Missing release file: {required}")
     if "/webpulse/_next/" not in (OUT / "public/index.html").read_text():

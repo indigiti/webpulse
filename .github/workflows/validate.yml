@@ -97,6 +97,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r ai-backend/requirements.txt
+      - run: python -m playwright install --with-deps chromium
       - run: cd ai-backend && python -m pytest
       - name: Local PHP-to-FastAPI integration
         env:

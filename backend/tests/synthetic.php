@@ -20,4 +20,12 @@ $r=syntheticCreate($s,$b,$now+1800);syntheticPause($s,$r['id']);sc(syntheticClai
 $r=syntheticCreate($s,$b,$now+1800);$s['projects'][0]['verificationStatus']='pending';sc(syntheticClaim($s,$now+1800)===null&&$s['syntheticPlans'][2]['state']==='paused');
 authorizeRoute('viewer','GET','synthetic');sr(fn()=>authorizeRoute('editor','POST','synthetic'),403);
 sc(!uptimePublicIPv4('127.0.0.1')&&!uptimePublicIPv4('169.254.169.254'));
+$s=['projects'=>[$p],'syntheticPlans'=>[],'syntheticRuns'=>[],'logs'=>[]];
+$r=syntheticCreate($s,$b+['engine'=>'snapshot','additionalPaths'=>['/contact/'],'viewport'=>'mobile','renderTimeoutMs'=>5000],$now);
+sc($r['engine']==='snapshot'&&$r['paths']===['/about/','/contact/']);
+$first=syntheticClaim($s,$now);sc($first['path']==='/about/'&&$first['viewport']==='mobile');
+syntheticFinish($s,$first['id'],['outcome'=>'http-success','statusCode'=>200,'durationMs'=>10,'bytes'=>20],$now+1);
+$second=syntheticClaim($s,$now+900);sc($second['path']==='/contact/');
+syntheticPause($s,$r['id'],'stopped');sc(syntheticClaim($s,$now+1800)===null);
+sc(renderConfig()===null);
 echo "Synthetic safety, schedule, pause and measurement tests passed (no outbound requests)\n";

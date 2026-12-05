@@ -7,7 +7,8 @@ $root=sys_get_temp_dir().'/webpulse-link-'.bin2hex(random_bytes(8));mkdir($root,
 putenv('WEBPULSE_STORAGE='.$root);putenv('WEBPULSE_OWNER_PASSWORD_HASH');putenv('WEBPULSE_ACCOUNTS_JSON');
 try{
     rejectLink(fn()=>issueOwnerLink(1000),409);
-    $hash=password_hash('fixture-only-password-123',PASSWORD_DEFAULT);file_put_contents($root.'/owner.hash',$hash."\n");chmod($root.'/owner.hash',0600);
+    $store=new Store($root);initializeLinkOwner($store);$hash=privateOwnerHash();pcheck(is_string($hash)&&($hash!=='')&&(fileperms($root.'/owner.hash')&0077)===0);
+    rejectLink(fn()=>initializeLinkOwner($store),409);pcheck(privateOwnerHash()===$hash);
     $a=issueOwnerLink(1000);$b=issueOwnerLink(1001);pcheck($a!==$b&&strlen($b)===64);
     $raw=file_get_contents($root.'/login-links/state.json');pcheck(!str_contains($raw,$b)&&str_contains($raw,hash('sha256',$b)));
     rejectLink(fn()=>consumeOwnerLink($a,1002),401);
@@ -20,4 +21,4 @@ try{
     $a=issueOwnerLink(4002);rejectLink(fn()=>consumeOwnerLink($a,4002),429);
     $a=issueOwnerLink(4303);pcheck(consumeOwnerLink($a,4304)['role']==='owner');
     echo "Passwordless issuance, replay, expiry, rotation and rate limit tests passed\n";
-}finally{foreach(glob($root.'/login-links/*')?:[] as $p)unlink($p);if(is_dir($root.'/login-links'))rmdir($root.'/login-links');if(is_file($root.'/owner.hash'))unlink($root.'/owner.hash');rmdir($root);putenv('WEBPULSE_STORAGE');}
+}finally{foreach(glob($root.'/login-links/*')?:[] as $p)unlink($p);if(is_dir($root.'/login-links'))rmdir($root.'/login-links');if(is_file($root.'/owner.hash'))unlink($root.'/owner.hash');if(is_file($root.'/state.lock'))unlink($root.'/state.lock');rmdir($root);putenv('WEBPULSE_STORAGE');}

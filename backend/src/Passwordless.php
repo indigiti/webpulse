@@ -29,6 +29,22 @@ function loginLinkTransaction(callable $fn):mixed{
         return $result;
     }finally{flock($lock,LOCK_UN);fclose($lock);}
 }
+/** Trusted CLI-only enrollment without a human-chosen password.
+ * Never replace an existing account. Recovery remains with the host operator.
+ */
+function initializeLinkOwner(Store $store):void{
+    if(PHP_SAPI!=='cli')throw new HttpError(403,'CLI operator required');
+    $store->transact(function(&$s){
+        if(getenv('WEBPULSE_OWNER_PASSWORD_HASH')||privateOwnerHash()!==null)throw new HttpError(409,'Owner already provisioned; omit --initialize-owner');
+        $root=realpath(runtimeStorage());if($root===false)throw new RuntimeFault('LINK_STORAGE','Private storage unavailable');
+        $target=$root.'/owner.hash';
+        if(is_link($target)||file_exists($target))throw new RuntimeFault('LINK_STORAGE','Existing owner credential preserved');
+        $hash=password_hash(bin2hex(random_bytes(32)),PASSWORD_DEFAULT);
+        $tmp=tempnam($root,'credential-');if($tmp===false)throw new RuntimeFault('LINK_STORAGE','Credential storage unavailable');
+        try{if(!chmod($tmp,0600)||file_put_contents($tmp,$hash."\n")!==strlen($hash)+1||!rename($tmp,$target))throw new RuntimeFault('LINK_STORAGE','Credential write failed');}
+        finally{if(is_file($tmp))unlink($tmp);}
+    },false);
+}
 function issueOwnerLink(int $now):string{
     $owner=accounts()['owner']??null;
     if(!$owner||$owner['role']!=='owner')throw new HttpError(409,'Provision the owner account first');

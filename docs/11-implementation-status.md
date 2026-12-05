@@ -13,3 +13,6 @@ This change adds a static Next.js workspace, local DEMO project/draft management
 
 ## Local setup
 Frontend: cd frontend, npm install, npm run test, npm run typecheck, npm run build. Mount exported files at /webpulse/. PHP: set WEBPULSE_CODE_ROOT, WEBPULSE_STORAGE (absolute private folder), WEBPULSE_APP_ORIGIN (HTTPS origin), WEBPULSE_OWNER_PASSWORD_HASH (password_hash output, provision securely), WEBPULSE_MOUNT. Route /webpulse/api/v1/* to public/api/index.php?route=*. Run php backend/tests/store.php. Python: cd ai-backend, install requirements, python -m pytest. No automatic remote tests.
+
+## Scope clarification (5 December 2026)
+WordPress integration and all CMS-specific plugins are excluded by the owner. WebPulse remains a standalone Next.js/PHP application with optional independent Python service. Generic first-party tracking and authenticated ingestion for verified external websites remain planned and disabled pending privacy and security gates. This is a scope correction, not a claim that collection is implemented.

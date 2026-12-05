@@ -14,6 +14,7 @@
 | ADR-008 | DigiOps release uses verified artifact and private state preservation | Matches owner infrastructure conventions; parser contract needs code verification |
 | ADR-009 | Fixed static routes + client query IDs | Avoids unsupported arbitrary dynamic routes in Next static export |
 | ADR-010 | First implementation uses a 2D map | More accessible, smaller/faster than high-cost 3D globe |
+| ADR-011 | Standalone, CMS-independent application | Owner explicitly excludes WordPress integration and CMS plugins; future external collection via generic consent-aware tag or authenticated API only |
 
 ## Risks
 

@@ -10,7 +10,7 @@
 | Python/FastAPI private adapter | Optional analysis from approved redacted data; authenticated staging browser checks later | User login, canonical JSON writes, independent authorization |
 | Private JSON | Single-host source of truth for MVP | Multi-writer distributed production guarantees |
 | Collector | Consent-aware first-party events on verified domains | Receiving DEMO/TEST events into LIVE |
-| Optional WordPress/PHP connector | Verified tracking snippet/health integration | Bypassing PHP project authorization |
+| CMS-independent website tag / authenticated ingestion API (planned) | Consent-aware telemetry from verified external sites | Bypassing PHP project authorization; CMS-specific dependencies |
 
 Flow (administrative): browser -> Cloudways static /webpulse/ -> same-origin PHP /webpulse/api/v1 -> domain/service layer -> JSON repositories. PHP -> authenticated FastAPI analysis adapter -> PHP validates/restricts -> UI. If Python is down, CRUD/analytics continue and Insights displays unavailable.
 
@@ -39,7 +39,7 @@ ai-backend/
   app/{main.py,routes,services,schemas}
   tests/
 engine/{http,browser,scheduler}/
-integrations/wordpress/
+integrations/tracker/ # planned CMS-independent tag
 storage/schema/
 examples/
 deploy/digiops/

@@ -18,13 +18,20 @@ function intField(array $b,string $key,int $min,int $max):int{
 function entity(array $v):array{return array_merge($v,['id'=>uuid(),'tenantId'=>'pilot-owner','schemaVersion'=>1,'revision'=>1,'createdAt'=>gmdate(DATE_ATOM),'updatedAt'=>gmdate(DATE_ATOM)]);}
 function owned(array $list,string $id):array{foreach($list as $v)if(($v['id']??null)===$id&&($v['tenantId']??null)==='pilot-owner')return $v;throw new HttpError(404,'Record not found');}
 function audit(array &$s,string $action,string $id):void{$s['logs'][]=['id'=>uuid(),'actor'=>'pilot-owner','action'=>$action,'target'=>$id,'at'=>gmdate(DATE_ATOM)];$s['logs']=array_slice($s['logs'],-500);}
+function optionField(array $b,string $key,array $allowed,string $default):string{
+    $v=$b[$key]??$default;if(!is_string($v)||!in_array($v,$allowed,true))bad('Invalid '.$key);return $v;
+}
+function boolField(array $b,string $key):bool{$v=$b[$key]??false;if(!is_bool($v))bad('Invalid '.$key);return $v;}
 function planData(array $b):array{
     $source=strField($b,'sourceGroup',32);if(!in_array($source,['organic','referral','social','direct','ai-referral'],true))bad('Invalid source');
     if(($b['mode']??'LIVE')!=='LIVE')bad('Only LIVE planning drafts supported');
     $device=strField($b,'device',20);if(!in_array($device,['All','Mobile','Desktop','Tablet'],true))bad('Invalid device filter');
     $paths=strField($b,'entryPaths',2000);foreach(preg_split('/\R/',$paths) as $p){if(!str_starts_with($p,'/')||str_starts_with($p,'//')||preg_match('/[\\\\?#\x00-\x20]/',$p))bad('Entry paths must be relative, without query or fragment');}
-    $providers=$b['providerFocus']??[];if(!is_array($providers)||count($providers)>6||array_diff($providers,['ChatGPT','Perplexity','Gemini','Claude','Copilot','Grok']))bad('Invalid provider focus');
-    return ['projectId'=>strField($b,'projectId',36),'mode'=>'LIVE','sourceGroup'=>$source,'dailyVisitorGoal'=>intField($b,'dailyVisitorGoal',0,1000000),'bounceRateImprovementGoal'=>intField($b,'bounceRateImprovementGoal',0,100),'averageEngagementSecondsGoal'=>intField($b,'averageEngagementSecondsGoal',0,3600),'pageDepthGoal'=>intField($b,'pageDepthGoal',1,100),'topics'=>strField($b,'topics',2000,false),'targetCountries'=>strField($b,'targetCountries',300,false),'device'=>$device,'entryPaths'=>$paths,'providerFocus'=>array_values($providers),'state'=>'draft'];
+    if(count(preg_split('/\R/',$paths))>20||str_contains($paths,'%'))bad('Maximum 20 unencoded entry paths');
+    $countries=strField($b,'targetCountries',300,false);$countryList=array_filter(array_map('trim',explode(',',$countries)),fn($v)=>$v!=='');if(count($countryList)>20)bad('Maximum 20 country targets');
+    $cityList=array_filter(array_map('trim',explode(',',strField($b,'targetCities',600,false))),fn($v)=>$v!=='');if(count($cityList)>10)bad('Maximum 10 city labels');foreach($cityList as $city)if(strlen($city)>180||preg_match('/[\x00-\x1f]/',$city))bad('Invalid city label');
+    $providers=$b['providerFocus']??[];if(!is_array($providers)||!array_is_list($providers)||count($providers)>6||count(array_filter($providers,'is_string'))!==count($providers)||array_diff($providers,['ChatGPT','Perplexity','Gemini','Claude','Copilot','Grok']))bad('Invalid provider focus');
+    return ['projectId'=>strField($b,'projectId',36),'mode'=>'LIVE','sourceGroup'=>$source,'dailyVisitorGoal'=>intField($b,'dailyVisitorGoal',0,1000000),'bounceRateImprovementGoal'=>intField($b,'bounceRateImprovementGoal',0,100),'averageEngagementSecondsGoal'=>intField($b,'averageEngagementSecondsGoal',0,3600),'pageDepthGoal'=>intField($b,'pageDepthGoal',1,100),'topics'=>strField($b,'topics',2000,false),'targetCountries'=>strField($b,'targetCountries',300,false),'device'=>$device,'entryPaths'=>$paths,'providerFocus'=>array_values($providers),'growthGoal'=>intField($b+['growthGoal'=>0],'growthGoal',0,100),'reviewCadence'=>optionField($b,'reviewCadence',['weekly','monthly','quarterly'],'weekly'),'targetCities'=>strField($b,'targetCities',600,false),'journeyMeasurement'=>boolField($b,'journeyMeasurement'),'smartReports'=>boolField($b,'smartReports'),'reportIpFamily'=>optionField($b,'reportIpFamily',['all','ipv4','ipv6'],'all'),'state'=>'draft'];
 }
 function dispatch(Store $store,string $method,string $path):array{
     if($method==='GET'&&$path==='health')return ['php'=>'reachable','storage'=>'configured','collector'=>'disabled','scheduler'=>'disabled','python'=>'not configured','asOf'=>gmdate(DATE_ATOM)];

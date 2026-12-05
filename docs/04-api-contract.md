@@ -77,3 +77,6 @@ Discard query strings and fragments, cookie values, full IPs and prohibited pers
 ## Contract testing
 
 OpenAPI and schema fixtures published with implementation; PHPUnit for PHP validation/authorization, Python pytest for analysis, browser integration for CSRF and expired sessions. Test cross-tenant 404/403, duplicate event/job, stale revision, missing source attribution, race condition, delayed reports and unavailable Python.
+
+### Editor preference extensions
+Campaign drafts accept optional growthGoal (integer 0–100), reviewCadence (weekly/monthly/quarterly), targetCities (comma-separated planning labels, max 10), journeyMeasurement and smartReports (boolean, defaults false), reportIpFamily (all/ipv4/ipv6, defaults all). All are planning/reporting preferences, never execution controls. The frontend normalizes same-origin HTTPS entry URLs to relative paths before submission; PHP accepts at most 20 unencoded paths without query strings or fragments. External targets, visitor IP rotation, proxy configuration and raw IP storage are not part of this feature.

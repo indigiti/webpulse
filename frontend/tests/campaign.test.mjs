@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {normalizeEntryPaths,countryCodes,defaultExtras} from '../lib/campaign.mjs';
+test('canonical project URLs become relative paths',()=>{assert.equal(normalizeEntryPaths('https://example.com/news/\n/about/\n/about/','https://example.com'),'/news/\n/about/')});
+test('reject external origins and unsafe paths',()=>{for(const path of ['https://other.example/a','//other.example/a','/a?x=1','/a#x','/%2fabc','https://user@example.com/a',''])assert.throws(()=>normalizeEntryPaths(path,'https://example.com'))});
+test('country coverage and conservative defaults',()=>{assert.equal(countryCodes.length,249);assert.equal(new Set(countryCodes).size,249);assert.equal(defaultExtras.smartReports,false);assert.equal(defaultExtras.reportIpFamily,'all')});

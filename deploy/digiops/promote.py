@@ -2,7 +2,7 @@
 import hashlib
 import json
 import os
-from activation import activation_key
+from activation import deployment_activation
 import time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,7 +16,7 @@ def files():
 def main():
     if os.environ.get("GITHUB_REF") != "refs/heads/main" or os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         raise RuntimeError("Main branch staging promotion required")
-    key = activation_key(os.environ)
+    grant = deployment_activation(os.environ)
     if any(p.is_symlink() for p in RELEASE.rglob("*")):
         raise RuntimeError("Symlink in artifact")
     actual = files()
@@ -46,11 +46,10 @@ def main():
     write_json(RELEASE / "RELEASE.json",meta)
     write_json(private_meta,meta)
     # Always overwrite activation metadata, including on ordinary releases.
-    # Only explicit manual main-branch builds may carry a short-lived digest.
+    # Only authorized main-branch activation grants carry a short-lived digest.
     activation = {"schema":"WEBPULSE-OWNER-ACTIVATION/1","enabled":False}
-    if key is not None:
-        issued = int(time.time())
-        activation.update({"enabled":True,"sourceSha":meta["sourceSha"],"ciRunId":meta["ciRunId"],"origin":"https://stage.digiti.in","issuedAt":issued,"expiresAt":issued+86400,"digest":hashlib.sha256(key.encode("ascii")).hexdigest()})
+    if grant is not None:
+        activation.update({"enabled":True,"sourceSha":meta["sourceSha"],"ciRunId":meta["ciRunId"],"origin":"https://stage.digiti.in",**grant})
     write_json(RELEASE / "private/build/owner-activation.json",activation)
     write_json(RELEASE / "CHECKSUMS.json",{name:digest(p) for name,p in sorted(files().items()) if name != "CHECKSUMS.json"})
     print("Validated staging release promoted; actual deployment and production approval are separate.")

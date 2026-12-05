@@ -1,5 +1,8 @@
 """Validate owner activation before expensive builds or release promotion."""
 import os
+import hashlib
+import json
+import time
 import re
 from pathlib import Path
 
@@ -15,9 +18,37 @@ def activation_key(env):
         raise ValueError("WEBPULSE_SETUP_KEY must contain 64 cryptographically random lowercase hexadecimal characters (32 random bytes).")
     return key
 
+def repository_activation(env, manifest, now):
+    if env.get("GITHUB_REF") != "refs/heads/main" or env.get("GITHUB_EVENT_NAME") not in ("push", "workflow_dispatch"):
+        return None
+    if not isinstance(manifest, dict) or manifest.get("schema") != "WEBPULSE-REPOSITORY-ACTIVATION/1" or manifest.get("origin") != "https://stage.digiti.in":
+        raise ValueError("Invalid repository activation manifest.")
+    issued, expires, digest = (manifest.get(k) for k in ("issuedAt", "expiresAt", "digest"))
+    if type(issued) is not int or type(expires) is not int or not 0 < expires-issued <= 86400 or not isinstance(digest,str) or not re.fullmatch(r"[a-f0-9]{64}",digest):
+        raise ValueError("Invalid repository activation metadata.")
+    if now >= expires:
+        return None
+    if now < issued:
+        raise ValueError("Repository activation is not yet valid.")
+    return {"issuedAt":issued,"expiresAt":expires,"digest":digest}
+
+def deployment_activation(env, now=None, path=None):
+    now = int(time.time()) if now is None else now
+    path = Path(__file__).with_name("owner-activation.json") if path is None else Path(path)
+    if path.exists():
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 4096:
+            raise ValueError("Invalid repository activation file.")
+        grant = repository_activation(env,json.loads(path.read_text()),now)
+        if grant is not None:
+            return grant
+    key = activation_key(env)
+    if key is None:
+        return None
+    return {"issuedAt":now,"expiresAt":now+86400,"digest":hashlib.sha256(key.encode("ascii")).hexdigest()}
+
 def preflight():
     try:
-        active = activation_key(os.environ) is not None
+        active = deployment_activation(os.environ) is not None
         print("Owner activation preflight passed." if active else "Ordinary staging build; owner activation disabled.")
     except ValueError as exc:
         message = str(exc)

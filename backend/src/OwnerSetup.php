@@ -16,7 +16,7 @@ function ownerSetupKey(int $now):?string{
     return $key;
 }
 /** Staging-only activation digest from an explicitly authorized main-branch release.
- * The raw activation key never enters the artifact. Normal builds disable this path.
+ * The raw activation key never enters the artifact. Only explicitly time-limited activation grants enable this path.
  */
 function releaseOwnerSetupDigest(int $now):?string{
     $root=registeredPrivateRoot();
@@ -34,7 +34,7 @@ function releaseOwnerSetupDigest(int $now):?string{
     if(($release['branch']??null)!=='main'||($release['releaseChannel']??null)!=='staging'||($release['candidateOnly']??null)!==false||($release['productionApproved']??null)!==false)return null;
     if(!is_string($release['sourceSha']??null)||!preg_match('/^[a-f0-9]{40}$/D',$release['sourceSha'])||($activation['sourceSha']??null)!==$release['sourceSha']||!is_string($release['ciRunId']??null)||$release['ciRunId']===''||($activation['ciRunId']??null)!==$release['ciRunId']||($activation['origin']??null)!==runtimeOrigin())return null;
     $issued=$activation['issuedAt']??null;$expires=$activation['expiresAt']??null;$digest=$activation['digest']??null;
-    if(!is_int($issued)||!is_int($expires)||$issued>$now||$expires<=$now||$expires-$issued!==86400||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest))return null;
+    if(!is_int($issued)||!is_int($expires)||$issued>$now||$expires<=$now||$expires<=$issued||$expires-$issued>86400||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest))return null;
     return $digest;
 }
 function ownerSetupDigest(int $now):?string{

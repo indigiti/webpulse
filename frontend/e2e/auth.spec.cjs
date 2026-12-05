@@ -113,3 +113,23 @@ test('initial setup cannot proceed without private activation',async({page})=>{
  await expect(page.getByRole('button',{name:'Create owner and sign in'})).toHaveCount(0);
  await expect(page.getByRole('button',{name:'Check setup activation'})).toBeVisible();
 });
+
+test('private setup link hides the activation field and creates owner with chosen password',async({page})=>{
+ const fixture='b'.repeat(64);let submitted=0,configured=false;
+ await page.route('**/api/v1/**',async route=>{
+  const p=new URL(route.request().url()).pathname.split('/api/v1/')[1];
+  if(p==='auth/options')return route.fulfill({json:{data:{ownerConfigured:false,ownerSetup:'ready',emailAvailable:false}}});
+  if(p==='auth/setup-owner'){expect(route.request().postDataJSON()).toEqual({username:'owner',activationKey:fixture,password:'fixture-strong-password',confirmation:'fixture-strong-password'});submitted++;configured=true;return route.fulfill({json:{data:{name:'owner',role:'owner',csrf:'fixture'}}})}
+  if(p==='auth/me'&&!configured)return route.fulfill({status:401,json:{error:{message:'Sign in required'}}});
+  return route.fulfill({json:{data:p==='auth/me'?{name:'owner',role:'owner',csrf:'fixture'}:[]}});
+ });
+ await page.goto('/webpulse/login/?return=%2Fprojects%2F#setup='+fixture);
+ await expect(page.getByText('Private setup link loaded. Choose your password below.')).toBeVisible();
+ expect(new URL(page.url()).hash).toBe('');
+ await expect(page.getByLabel('Private activation key',{exact:true})).toHaveCount(0);
+ await page.getByLabel('New password',{exact:true}).fill('fixture-strong-password');
+ await page.getByLabel('Confirm new password',{exact:true}).fill('fixture-strong-password');
+ await page.getByRole('button',{name:'Create owner and sign in'}).click();
+ await expect(page).toHaveURL(/\/webpulse\/projects\/$/);
+ expect(submitted).toBe(1);
+});

@@ -77,3 +77,12 @@ Discard query strings and fragments, cookie values, full IPs and prohibited pers
 ## Contract testing
 
 OpenAPI and schema fixtures published with implementation; PHPUnit for PHP validation/authorization, Python pytest for analysis, browser integration for CSRF and expired sessions. Test cross-tenant 404/403, duplicate event/job, stale revision, missing source attribution, race condition, delayed reports and unavailable Python.
+
+### Editor preference extensions
+Campaign drafts accept optional growthGoal (integer 0–100), reviewCadence (weekly/monthly/quarterly), targetCities (comma-separated planning labels, max 10), journeyMeasurement and smartReports (boolean, defaults false), reportIpFamily (all/ipv4/ipv6, defaults all). All are planning/reporting preferences, never execution controls. The frontend normalizes same-origin HTTPS entry URLs to relative paths before submission; PHP accepts at most 20 unencoded paths without query strings or fragments. External targets, visitor IP rotation, proxy configuration and raw IP storage are not part of this feature.
+
+### Local planning lifecycle implementation
+PATCH projects/{id} supports title and revision only. POST campaigns/{id}/activate and /pause require current revision, owner session and CSRF; activation additionally requires verified domain proof no older than 30 days. Active plans must be paused before editing. GET schedules and GET reports return local planning review schedules/history. The CLI backend/bin/review-tick.php creates bounded review records, never website requests. Measured visitor fields are null until an independently verified collector is introduced.
+
+### Passive source reference and backup endpoints
+referrerUrls and socialUrls are separate newline-delimited passive reporting references, maximum 20 each, without credentials, query strings, ports or fragments. They are never requested or sent as referrers. GET /backups lists private snapshot metadata and hash verification status only. POST /backups creates a bounded local snapshot under the existing owner and CSRF gates. Recovery is CLI-only into an empty private directory separate from active storage, and pauses active plans. No live overwrite or public data download is supported.

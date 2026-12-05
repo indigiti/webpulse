@@ -1,0 +1,36 @@
+const {test,expect}=require('@playwright/test');
+test('reference controls save distinct values and survive reload',async({page})=>{
+ await page.goto('/webpulse/projects/detail/?id=demo-publication');
+ await expect(page.getByRole('heading',{name:'General'})).toBeVisible();
+ await expect(page.getByLabel('Project title')).toHaveValue('demo-publication');
+ await page.getByRole('button',{name:'Referral',exact:true}).click();
+ await page.getByLabel('Referrer URLs · reporting references').fill('https://example.org/news/');
+ await page.getByRole('button',{name:'Social',exact:true}).click();
+ await page.getByLabel('Social URLs · reporting references').fill('https://example.net/social/');
+ await page.getByRole('button',{name:'Direct',exact:true}).click();
+ await expect(page.getByLabel('Social URLs · reporting references')).toHaveCount(0);
+ await page.getByRole('button',{name:'AI referrals',exact:true}).click();
+ await page.getByLabel('ChatGPT',{exact:true}).check();
+ await page.getByLabel('Average engagement goal (seconds)').selectOption('120');
+ await page.getByLabel('Search countries').fill('India');
+ await page.getByRole('button',{name:'🇮🇳 India',exact:true}).click();
+ await page.getByRole('switch',{name:'Smart report scheduling preference'}).check();
+ await page.getByRole('button',{name:'Save draft'}).click();
+ await expect(page.getByRole('status')).toContainText('Draft saved');
+ await page.reload();
+ await expect(page.getByLabel('ChatGPT',{exact:true})).toBeChecked();
+ await expect(page.getByLabel('Average engagement goal (seconds)')).toHaveValue('120');
+ await expect(page.getByRole('button',{name:'Remove IN'})).toBeVisible();
+ await page.getByRole('button',{name:'Referral',exact:true}).click();
+ await expect(page.getByLabel('Referrer URLs · reporting references')).toHaveValue('https://example.org/news/');
+ await page.getByRole('button',{name:'Social',exact:true}).click();
+ await expect(page.getByLabel('Social URLs · reporting references')).toHaveValue('https://example.net/social/');
+});
+test('mobile drawer opens and configuration remains usable',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/webpulse/projects/detail/?id=demo-publication');
+ await page.getByRole('button',{name:'Toggle navigation'}).click();
+ await expect(page.getByRole('link',{name:'Projects',exact:true})).toBeVisible();
+ await page.getByRole('link',{name:'Projects',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Explore your projects'})).toBeVisible();
+});

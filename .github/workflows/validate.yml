@@ -1,0 +1,89 @@
+name: WebPulse validation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - run: test -f out/index.html && test -f out/projects/index.html && test -f out/projects/detail/index.html && grep -q '/webpulse/_next/' out/index.html
+      - name: Record dependency audit (candidate review evidence)
+        run: |
+          npm audit --json > dependency-audit.json || test -s dependency-audit.json
+          node -e "const a=require('./dependency-audit.json'); for(const [k,v] of Object.entries(a.vulnerabilities||{})) console.log(k,v.severity,v.range,JSON.stringify(v.fixAvailable));"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpulse-dependency-audit
+          path: frontend/dependency-audit.json
+          if-no-files-found: error
+      - name: Reject unresolved high or critical npm advisories
+        run: npm audit --audit-level=high
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - run: python3 ../deploy/digiops/package.py
+      - run: python3 ../deploy/digiops/smoke.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpulse-staging-candidate-not-for-deployment
+          path: release/
+          include-hidden-files: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpulse-preview-not-for-deployment
+          path: frontend/out/
+          if-no-files-found: error
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: php -v && find backend -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php backend/tests/store.php
+      - run: php backend/tests/campaign.php
+      - run: php backend/tests/planning.php
+      - run: php backend/tests/backup.php
+      - run: php backend/tests/measurements.php
+      - run: php backend/tests/inbox.php
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r ai-backend/requirements.txt
+      - run: cd ai-backend && python -m pytest
+      - name: Local PHP-to-FastAPI integration
+        env:
+          WEBPULSE_ANALYSIS_TOKEN: ci-only-test-token-not-for-production-123456789
+          WEBPULSE_ANALYSIS_PORT: '8765'
+        run: |
+          php -m | grep -ix curl
+
+          cd ai-backend
+          python -m uvicorn app.main:app --host 127.0.0.1 --port 8765 > /tmp/webpulse-analysis-ci.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl --fail --silent -H "X-Service-Token: $WEBPULSE_ANALYSIS_TOKEN" http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          cd ..
+          php backend/tests/analysis-integration.php
+

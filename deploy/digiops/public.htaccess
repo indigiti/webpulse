@@ -1,0 +1,6 @@
+Options -Indexes
+DirectoryIndex index.html index.php
+RewriteEngine On
+RewriteBase /webpulse/
+RewriteRule ^api/v1(?:/(.*))?$ api/index.php?route=$1 [END,NE]
+RewriteRule ^api/(?!index\.php$) - [R=404,L]

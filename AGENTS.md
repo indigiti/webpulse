@@ -12,3 +12,5 @@ Read README and docs/01–10 plus docs/WEBPULSE-MASTER-BLUEPRINT.md before imple
 8. UI should use original WebPulse brand with accessible dark/light modes. Match screenshot hierarchy and interactions, not proprietary images/trademarks.
 9. New endpoints need schemas, RBAC/CSRF tests, and failure/empty/loading behavior. Features must ship with honest status and test evidence.
 10. Update docs/09-decisions.md when an architectural choice changes.
+
+11. WebPulse is a standalone application; no WordPress or other CMS plugin, runtime dependency, or CMS-specific integration is in scope. Future external telemetry must use CMS-independent, consent-aware first-party tags or authenticated APIs on verified sites, subject to the existing safety and privacy gates.

@@ -1,0 +1,2 @@
+const {defineConfig}=require('@playwright/test');
+module.exports=defineConfig({testDir:'./e2e',timeout:30000,workers:1,use:{baseURL:'http://127.0.0.1:4173',browserName:'chromium'},webServer:{command:'mkdir -p /tmp/webpulse-ci && ln -sfn "$PWD/out" /tmp/webpulse-ci/webpulse && python3 -m http.server 4173 --bind 127.0.0.1 --directory /tmp/webpulse-ci',url:'http://127.0.0.1:4173/webpulse/',reuseExistingServer:false,timeout:20000}});

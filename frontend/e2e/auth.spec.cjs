@@ -31,10 +31,28 @@ test('backend failure never prompts for a password or displays demo data',async(
  await page.goto('/webpulse/');
  await page.getByLabel('Data mode').selectOption('LIVE');
  await expect(page.getByRole('heading',{name:'Backend unavailable'})).toBeVisible();
- await expect(page.getByRole('alert')).toContainText('fixture-ref');
+ await expect(page.getByRole('alert').filter({hasText:'fixture-ref'})).toBeVisible();
  await expect(page.getByLabel('Password',{exact:true})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Visitors worldwide'})).toHaveCount(0);
  await page.getByRole('link',{name:'Projects',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Backend unavailable'})).toBeVisible();
  await expect(page.getByLabel('Password',{exact:true})).toHaveCount(0);
+});
+
+test('expired authenticated session returns to the single login route',async({page})=>{
+ let signed=true;
+ await page.addInitScript(()=>sessionStorage.setItem('wp-mode','LIVE'));
+ await page.route('**/api/v1/**',async route=>{
+  const p=new URL(route.request().url()).pathname.split('/api/v1/')[1];
+  if(!signed)return route.fulfill({status:401,json:{error:{message:'Sign in required'}}});
+  return route.fulfill({json:{data:p==='auth/me'?{name:'owner',role:'owner',csrf:'fixture'}:[]}});
+ });
+ await page.goto('/webpulse/analytics/');
+ await expect(page.getByRole('heading',{name:'Imported first-party aggregate reports'})).toBeVisible();
+ signed=false;
+ await page.getByRole('button',{name:'Load aggregate reports',exact:true}).click();
+ await expect(page).toHaveURL(/\/webpulse\/login\/\?return=/);
+ await expect(page.getByRole('heading',{name:'Workspace sign-in'})).toBeVisible();
+ await expect(page.getByLabel('Password',{exact:true})).toBeVisible();
+ expect(new URL(page.url()).searchParams.get('return')).toBe('/analytics/');
 });

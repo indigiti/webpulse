@@ -5,6 +5,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      activate_owner_setup:
+        description: 'Enable one-time staging owner setup (requires WEBPULSE_SETUP_KEY secret)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -107,6 +112,9 @@ jobs:
           name: webpulse-staging-candidate-not-for-deployment
           path: release/
       - name: Promote validated staging package
+        env:
+          WEBPULSE_ACTIVATE_OWNER: ${{ github.event_name == 'workflow_dispatch' && inputs.activate_owner_setup && 'true' || 'false' }}
+          WEBPULSE_SETUP_KEY: ${{ github.event_name == 'workflow_dispatch' && inputs.activate_owner_setup && secrets.WEBPULSE_SETUP_KEY || '' }}
         run: python3 deploy/digiops/promote.py
       - name: Recheck promoted package and private data preservation
         run: python3 deploy/digiops/smoke.py

@@ -2,6 +2,8 @@
 import hashlib
 import json
 import os
+import re
+import time
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE = ROOT / "release"
@@ -42,6 +44,20 @@ def main():
     meta.update({"candidateOnly":False,"releaseChannel":"staging","productionApproved":False,"version":"0.1.0-staging"})
     write_json(RELEASE / "RELEASE.json",meta)
     write_json(private_meta,meta)
+    # Always overwrite activation metadata, including on ordinary releases.
+    # Only explicit manual main-branch builds may carry a short-lived digest.
+    activation = {"schema":"WEBPULSE-OWNER-ACTIVATION/1","enabled":False}
+    key = os.environ.get("WEBPULSE_SETUP_KEY","")
+    if os.environ.get("WEBPULSE_ACTIVATE_OWNER") == "true":
+        if os.environ.get("GITHUB_EVENT_NAME") != "workflow_dispatch":
+            raise RuntimeError("Owner activation requires an explicit manual workflow")
+        if not re.fullmatch(r"[a-f0-9]{64}",key):
+            raise RuntimeError("Configure WEBPULSE_SETUP_KEY as a private 64-character random lowercase hexadecimal repository secret")
+        if len(set(key)) < 12:
+            raise RuntimeError("Activation key lacks sufficient character diversity")
+        issued = int(time.time())
+        activation.update({"enabled":True,"sourceSha":meta["sourceSha"],"ciRunId":meta["ciRunId"],"origin":"https://stage.digiti.in","issuedAt":issued,"expiresAt":issued+86400,"digest":hashlib.sha256(key.encode("ascii")).hexdigest()})
+    write_json(RELEASE / "private/build/owner-activation.json",activation)
     write_json(RELEASE / "CHECKSUMS.json",{name:digest(p) for name,p in sorted(files().items()) if name != "CHECKSUMS.json"})
     print("Validated staging release promoted; actual deployment and production approval are separate.")
 if __name__ == "__main__":

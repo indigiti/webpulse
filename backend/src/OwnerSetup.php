@@ -15,11 +15,37 @@ function ownerSetupKey(int $now):?string{
     if(!preg_match('/^[a-f0-9]{64}$/D',$key))throw new RuntimeFault('OWNER_SETUP_CONFIG','Private owner setup key must contain 64 random lowercase hexadecimal characters');
     return $key;
 }
+/** Staging-only activation digest from an explicitly authorized main-branch release.
+ * The raw activation key never enters the artifact. Normal builds disable this path.
+ */
+function releaseOwnerSetupDigest(int $now):?string{
+    $root=registeredPrivateRoot();
+    if($root===null||runtimeOrigin()!=='https://stage.digiti.in')return null;
+    $dir=$root.'/build';
+    if(is_link($dir)||!is_dir($dir)||realpath($dir)!==$dir)return null;
+    $read=function(string $name)use($dir):?array{
+        $path=$dir.'/'.$name;
+        if(is_link($path)||!is_file($path)||!is_readable($path)||filesize($path)>8192)return null;
+        $v=json_decode((string)file_get_contents($path),true,16,JSON_THROW_ON_ERROR);
+        return is_array($v)?$v:null;
+    };
+    $activation=$read('owner-activation.json');$release=$read('release.json');
+    if(!$activation||!$release||($activation['schema']??null)!=='WEBPULSE-OWNER-ACTIVATION/1'||($activation['enabled']??null)!==true)return null;
+    if(($release['branch']??null)!=='main'||($release['releaseChannel']??null)!=='staging'||($release['candidateOnly']??null)!==false||($release['productionApproved']??null)!==false)return null;
+    if(!is_string($release['sourceSha']??null)||!preg_match('/^[a-f0-9]{40}$/D',$release['sourceSha'])||($activation['sourceSha']??null)!==$release['sourceSha']||!is_string($release['ciRunId']??null)||$release['ciRunId']===''||($activation['ciRunId']??null)!==$release['ciRunId']||($activation['origin']??null)!==runtimeOrigin())return null;
+    $issued=$activation['issuedAt']??null;$expires=$activation['expiresAt']??null;$digest=$activation['digest']??null;
+    if(!is_int($issued)||!is_int($expires)||$issued>$now||$expires<=$now||$expires-$issued!==86400||!is_string($digest)||!preg_match('/^[a-f0-9]{64}$/D',$digest))return null;
+    return $digest;
+}
+function ownerSetupDigest(int $now):?string{
+    $key=ownerSetupKey($now);
+    return $key!==null?hash('sha256',$key):releaseOwnerSetupDigest($now);
+}
 function ownerExists():bool{return (bool)getenv('WEBPULSE_OWNER_PASSWORD_HASH')||privateOwnerHash()!==null;}
 function signInOptions(int $now):array{
     $configured=ownerExists();$setup='configured';
     if(!$configured){
-        try{$setup=ownerSetupKey($now)===null?'activation_required':'ready';}
+        try{$setup=ownerSetupDigest($now)===null?'activation_required':'ready';}
         catch(Throwable){$setup='activation_required';}
     }
     try{$email=emailLinkConfig()!==null&&function_exists('mail');}catch(Throwable){$email=false;}
@@ -33,11 +59,11 @@ function createInitialOwner(Store $store,array $b,int $now):array{
     $key=$b['activationKey']??null;
     $result=$store->transact(function(&$s)use($password,$key,$now){
         if(ownerExists())return ['status'=>'configured'];
-        $expected=ownerSetupKey($now);if($expected===null)return ['status'=>'disabled'];
+        $expected=ownerSetupDigest($now);if($expected===null)return ['status'=>'disabled'];
         $s['loginAttempts']=array_values(array_filter($s['loginAttempts'],fn($t)=>is_int($t)&&$t>$now-300));
         if(count($s['loginAttempts'])>=10)return ['status'=>'limited'];
         $s['loginAttempts'][]=$now;
-        if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key)||!hash_equals($expected,$key))return ['status'=>'invalid'];
+        if(!is_string($key)||!preg_match('/^[a-f0-9]{64}$/D',$key)||!hash_equals($expected,hash('sha256',$key)))return ['status'=>'invalid'];
         $root=realpath(runtimeStorage());if($root===false)throw new RuntimeFault('OWNER_SETUP_CONFIG','Private storage unavailable');
         $target=$root.'/owner.hash';
         if(is_link($target)||file_exists($target))return ['status'=>'configured'];

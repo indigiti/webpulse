@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import hashlib
+import time
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE = ROOT / "release"
 def main():
@@ -63,6 +64,41 @@ def main():
         bad_origin = code.replace('"GET"','"POST"').replace('require $argv[2];','$_SERVER["HTTP_ORIGIN"]="https://untrusted.example";require $argv[2];')
         rejected = subprocess.run(["php","-d","disable_functions=putenv","-r",bad_origin,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
         assert json.loads(rejected.stdout)["error"]["message"] == "Origin rejected", rejected.stdout
+        # Verify actual packaged metadata readiness, then exercise the activated
+        # path with a local random fixture, never the real repository secret.
+        activation_path = private / "build/owner-activation.json"
+        activation = json.loads(activation_path.read_text())
+        opt_code = code.replace('"health"','"auth/options"')
+        opt = subprocess.run(["php","-d","disable_functions=putenv","-r",opt_code,str(app/"public_html"),str(api)],env=env,capture_output=True,text=True,check=True)
+        assert json.loads(opt.stdout)["data"]["ownerSetup"] == ("ready" if activation["enabled"] else "activation_required"),opt.stdout
+        release_path = private / "build/release.json"
+        release_before = release_path.read_bytes()
+        activation_before = activation_path.read_bytes()
+        meta = json.loads(release_before)
+        meta.update({"branch":"main","candidateOnly":False,"releaseChannel":"staging","productionApproved":False})
+        release_path.write_text(json.dumps(meta))
+        key = os.urandom(32).hex()
+        issued = int(time.time())-1
+        fixture = {"schema":"WEBPULSE-OWNER-ACTIVATION/1","enabled":True,"sourceSha":meta["sourceSha"],"ciRunId":meta["ciRunId"],"origin":"https://stage.digiti.in","issuedAt":issued,"expiresAt":issued+86400,"digest":hashlib.sha256(key.encode()).hexdigest()}
+        activation_path.write_text(json.dumps(fixture))
+        # Separate scratch storage avoids touching the existing smoke setup.
+        scratch = storage / "setup-fixture"
+        scratch.mkdir(mode=0o700)
+        setup_env = dict(env,WEBPULSE_STORAGE=str(scratch))
+        helper = private / "app/backend/src/Api.php"
+        test = 'require $argv[1];$store=new Store(runtimeStorage());$b=["username"=>"owner","activationKey"=>$argv[2],"password"=>"fixture-only-password-123","confirmation"=>"fixture-only-password-123"];try{createInitialOwner($store,$b,time());echo "created";}catch(HttpError $e){echo $e->status;}'
+        def attempt(k, current_env=setup_env):
+            return subprocess.run(["php","-r",test,str(helper),k],env=current_env,capture_output=True,text=True,check=True).stdout
+        assert attempt("0"*64) == "403"
+        assert attempt(key,dict(setup_env,WEBPULSE_APP_ORIGIN="https://alternate.example.org")) == "403"
+        expired = dict(fixture,issuedAt=issued-86400,expiresAt=issued)
+        activation_path.write_text(json.dumps(expired))
+        assert attempt(key) == "403"
+        activation_path.write_text(json.dumps(fixture))
+        assert attempt(key) == "created"
+        assert attempt(key) == "409"
+        release_path.write_bytes(release_before)
+        activation_path.write_bytes(activation_before)
         setup = private / "app/backend/bin/setup-owner.php"
         test_password = "local-smoke-fixture-only-123456"
         provision = subprocess.run(["php","-d","disable_functions=putenv",str(setup)],input=test_password+"\n",env=env,capture_output=True,text=True,check=True)
